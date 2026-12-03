@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Device, InputPoint, InputStroke } from "../core/types";
+import { drawCurvePiece, drawTail, smoothStroke, smoother, usesCurves, type Smoothing } from "./smoothing";
 
 type Props = {
   strokes: InputStroke[];
@@ -9,6 +10,8 @@ type Props = {
   /** Layers drawn under the ink (grid, trace guide). Rendered in a 109×109 viewBox. */
   children?: ReactNode;
   onSize?: (px: number) => void;
+  /** Pen stabilization for the ink on screen; strokes passed to onChange stay raw. */
+  smoothing?: Smoothing;
 };
 
 /** Touches within this long after any pen activity (contact or hover) are treated as a resting palm. */
@@ -33,11 +36,16 @@ export function rescaleStrokes(strokes: InputStroke[], from: number, to: number)
  * second finger can't splice points into (or cut short) the stroke being written. A pen
  * takes precedence over a touch stroke that is still in progress.
  */
-export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, onSize }: Props) {
+export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, onSize, smoothing = "off" }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(0);
   const current = useRef<InputStroke | null>(null);
+  /** On-screen (smoothed) version of `current`, and the filter producing it. */
+  const live = useRef<InputStroke>([]);
+  const filter = useRef<(p: InputPoint) => InputPoint>((p) => p);
+  /** Smoothed versions of committed strokes (keyed by the raw stroke). */
+  const smoothed = useRef(new WeakMap<InputStroke, InputStroke>());
   /** pointerId of the pointer drawing `current`. */
   const active = useRef<number | null>(null);
   const device = useRef<Device>("mouse");
@@ -62,6 +70,27 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     ctx.stroke();
   }, [width]);
 
+  const curves = usesCurves(smoothing);
+  useEffect(() => {
+    smoothed.current = new WeakMap();
+  }, [smoothing]);
+
+  /** Draw a whole stroke (already smoothed) the way it was drawn live. */
+  const drawStroke = useCallback((ctx: CanvasRenderingContext2D, s: InputStroke) => {
+    if (s.length === 1) {
+      ctx.beginPath();
+      ctx.arc(s[0].x, s[0].y, width(s[0]) / 2, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+    if (!curves) {
+      for (let i = 1; i < s.length; i++) drawSegment(ctx, s[i - 1], s[i]);
+      return;
+    }
+    for (let i = 1; i < s.length; i++) drawCurvePiece(ctx, s, i, width);
+    drawTail(ctx, s, width);
+  }, [curves, width, drawSegment]);
+
   const redraw = useCallback(() => {
     const c = canvas.current;
     if (!c) return;
@@ -74,16 +103,13 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     ctx.fillStyle = ink.current;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    const all = current.current ? [...strokesRef.current, current.current] : strokesRef.current;
-    for (const s of all) {
-      if (s.length === 1) {
-        ctx.beginPath();
-        ctx.arc(s[0].x, s[0].y, width(s[0]) / 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let i = 1; i < s.length; i++) drawSegment(ctx, s[i - 1], s[i]);
+    for (const s of strokesRef.current) {
+      let v = smoothed.current.get(s);
+      if (!v) smoothed.current.set(s, (v = smoothStroke(s, smoothing)));
+      drawStroke(ctx, v);
     }
-  }, [size, width, drawSegment]);
+    if (current.current) drawStroke(ctx, live.current);
+  }, [size, smoothing, drawStroke]);
 
   useLayoutEffect(() => {
     const el = wrap.current;
@@ -146,6 +172,7 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
   /** Abandon the stroke in progress without committing it. */
   const abort = () => {
     current.current = null;
+    live.current = [];
     active.current = null;
     redraw();
   };
@@ -171,6 +198,8 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     active.current = e.pointerId;
     device.current = deviceOf(type);
     current.current = [toPoint(e.nativeEvent, e.currentTarget.getBoundingClientRect())];
+    filter.current = smoother(smoothing);
+    live.current = [filter.current(current.current[0])];
     redraw();
   };
 
@@ -188,7 +217,10 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
       const prev = s[s.length - 1];
       if (Math.hypot(pt.x - prev.x, pt.y - prev.y) < MIN_STEP) continue;
       s.push(pt);
-      drawSegment(ctx, prev, pt);
+      const v = live.current;
+      v.push(filter.current(pt));
+      if (curves) drawCurvePiece(ctx, v, v.length - 1, width);
+      else drawSegment(ctx, v[v.length - 2], v[v.length - 1]);
     }
   };
 
@@ -199,6 +231,7 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     if (e.type === "pointercancel" && device.current === "touch") return abort();
     current.current = null;
     active.current = null;
+    live.current = [];
     if (e.type === "pointerup") {
       const pt = toPoint(e.nativeEvent, e.currentTarget.getBoundingClientRect());
       const prev = s[s.length - 1];

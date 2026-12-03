@@ -30,7 +30,9 @@ export function KanjiGlyph({ entry, upTo, color = "var(--ink)", opacity = 1, num
           pathLength={1}
           style={
             animate
-              ? { strokeDasharray: 1, strokeDashoffset: 1, animation: `draw ${animate}s ease-in-out ${i * animate}s forwards` }
+              ? // Dash 1 + gap 2, offset just past 1: nothing of a pending stroke shows (a "1 1" pattern
+                // leaves a zero-length dash at the path's end, which round caps draw as a dot).
+                { strokeDasharray: "1 2", strokeDashoffset: 1.05, animation: `draw ${animate}s ease-in-out ${i * animate}s forwards` }
               : undefined
           }
         />

@@ -5,6 +5,9 @@ import { GUIDE_LEVELS, pickNext, progressOf, useProgress, type GuideLevel } from
 import { LEVEL_LABEL } from "./labels";
 import { WritingExercise } from "./WritingExercise";
 
+/** Writes of each kanji asked for before moving on (Skip is always offered). */
+const REPEAT = 5;
+
 /** Free practice on any kanji, at the learner's guide level or one they choose. */
 export function Practice({ data }: { data: KanjiData }) {
   const params = useParams();
@@ -29,6 +32,8 @@ export function Practice({ data }: { data: KanjiData }) {
       mode="practice"
       eyebrow="練習 Practice"
       allowRetry
+      demo
+      repeat={REPEAT}
       onContinue={() => navigate(`/practice/${pickNext(data, useProgress.getState().kanji, char)}`)}
       toolbar={GUIDE_LEVELS.map((l) => (
         <button

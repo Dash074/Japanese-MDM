@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import { useProgress } from "../../lib/progress";
+import type { InputStroke } from "../../core/types";
+import { useProgress, type Settings as SettingsT } from "../../lib/progress";
+import { InkCanvas } from "../../ui/InkCanvas";
 import { clearStrokes, loadAllStrokes } from "../../lib/strokeStore";
 import { Button, Card, Heading } from "../../ui/primitives";
+import { SMOOTHING_LEVELS, type Smoothing } from "../../ui/smoothing";
 import { Account } from "../auth/Account";
 
 /** 設定 — settings, pen test and data export (FR-14, FR-15). */
@@ -68,6 +71,8 @@ export function Settings() {
       </Card>
 
       <PenTest />
+
+      <PenSmoothing settings={settings} setSettings={setSettings} />
 
       <Card className="space-y-2">
         <label className="flex items-center justify-between gap-4">
@@ -152,6 +157,42 @@ function PenTest() {
       <p className="text-xs text-ink-muted">
         If the device shows “mouse” or pressure stays at 0.50 with a Wacom/XP-Pen/Huion, enable Windows Ink in the tablet driver settings.
       </p>
+    </Card>
+  );
+}
+
+const SMOOTHING_LABEL: Record<Smoothing, string> = { off: "Off", low: "Low", medium: "Medium", high: "High" };
+
+/** Pen stabilization level, with a scratch pad to try it. */
+function PenSmoothing({ settings, setSettings }: { settings: SettingsT; setSettings: (s: Partial<SettingsT>) => void }) {
+  const [strokes, setStrokes] = useState<InputStroke[]>([]);
+  return (
+    <Card className="space-y-3">
+      <label className="flex items-center justify-between gap-4">
+        <span>
+          <span className="block font-bold">筆の補正 · Pen smoothing</span>
+          <span className="text-sm text-ink-muted">
+            Steadies shaky lines on screen. Grading always uses exactly what you wrote, so it never changes a result.
+          </span>
+        </span>
+        <select
+          value={settings.smoothing}
+          onChange={(e) => setSettings({ smoothing: e.target.value as Smoothing })}
+          className="rounded-sm border border-grid bg-bg px-2 py-1"
+          aria-label="Pen smoothing"
+        >
+          {SMOOTHING_LEVELS.map((l) => <option key={l} value={l}>{SMOOTHING_LABEL[l]}</option>)}
+        </select>
+      </label>
+      <div className="flex items-end gap-3">
+        <div className="w-40">
+          <InkCanvas strokes={strokes} onChange={setStrokes} smoothing={settings.smoothing} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs text-ink-muted">Try it here.</p>
+          <Button onClick={() => setStrokes([])} disabled={!strokes.length}>✕ Clear</Button>
+        </div>
+      </div>
     </Card>
   );
 }
