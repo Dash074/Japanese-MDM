@@ -8,7 +8,7 @@ Fude helps you learn to **write** the 103 JLPT N5 kanji. You write each kanji wi
 
 1. Open the link you were given in **Chrome, Edge or Safari**.
 2. **Recommended:** install it. In Chrome, click the install icon in the address bar; on iPad, tap Share → *Add to Home Screen*. After the first visit it works **without internet**.
-3. **Optional:** sign in (設 Settings → Account → enter your email → click the link you receive). Signing in saves your progress online so you can switch devices. Without signing in, progress stays in this browser.
+3. **Optional:** sign in (⚙ Settings, the gear icon at the top right → Account → enter your email → click the link you receive). Signing in saves your progress online so you can switch devices. Without signing in, progress stays in this browser.
 
 ### Using a pen tablet
 - Pen tablets (Wacom, XP-Pen, Huion), iPad + Apple Pencil, and phone styluses all work. A mouse works too.
@@ -26,7 +26,7 @@ Fude helps you learn to **write** the 103 JLPT N5 kanji. You write each kanji wi
 | **復習 Review** | Daily session: kanji that are due, plus a few new ones. |
 | **漢字帳 Kanji** | All 103 kanji. Colour = progress (plain = new, blue = learning, green = mastered). Tap one for details. |
 | **成績 Progress** | Charts: mastery, mistakes by type, upcoming reviews, kanji you mix up. |
-| **設 Settings** | Account, new kanji per day, live check, pen test, export your data. |
+| **⚙ Settings** (gear icon) | Account, new kanji per day, live check, pen test, export your data. |
 
 ---
 
@@ -96,7 +96,7 @@ When Fude notices a pattern, it suggests a short drill on the Today screen. For 
 - Without an account, everything stays in your browser.
 - With an account, your attempts (including the pen movements) are stored in the project's database. Only you can see your own data.
 - **Settings → Export** downloads everything as JSON or CSV.
-- **Settings → Reset** deletes the progress stored in this browser.
+- **Settings → Reset** deletes the progress and pen data stored in this browser. If you are signed in, your cloud copy is kept and comes back on the next sync.
 
 ---
 

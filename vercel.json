@@ -3,7 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": "vite",
-  "rewrites": [{ "source": "/((?!assets/|data/|sw\\.js|manifest\\.webmanifest|icon).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!assets/|data/|sw\\.js|theme-init\\.js|manifest\\.webmanifest|icon).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

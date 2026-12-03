@@ -26,7 +26,9 @@ export function autoRate(a: Analysis, strokeCount: number, base: Baseline = {}):
   if (major === 1 || minor >= 3 || hesitant) return 2;
 
   const fast =
-    base.msPerStroke !== undefined && a.timing.totalMs / Math.max(1, strokeCount) < 0.8 * base.msPerStroke;
+    base.msPerStroke !== undefined &&
+    a.timing.totalMs > 0 && // a zero/unknown duration (bad timestamps) is not evidence of fluency
+    a.timing.totalMs / Math.max(1, strokeCount) < 0.8 * base.msPerStroke;
   if (a.errors.length === 0 && fast && a.timing.hesitationMs === 0) return 4;
   return 3;
 }
@@ -61,6 +63,7 @@ export function preview(card: StoredCard, now = Date.now()): Record<Grade, numbe
 }
 
 export function formatInterval(ms: number): string {
+  if (!Number.isFinite(ms)) return "—";
   const min = ms / 60000;
   if (min < 60) return `${Math.max(1, Math.round(min))}m`;
   const h = min / 60;

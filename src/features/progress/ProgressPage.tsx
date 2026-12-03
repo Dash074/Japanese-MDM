@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { ErrorType, KanjiData } from "../../core/types";
 import { mastery, progressOf, useProgress } from "../../lib/progress";
+import { useShallow } from "zustand/react/shallow";
 import { Card, Heading } from "../../ui/primitives";
 import { drillLink } from "../drill/Drill";
 import { ERROR_LABEL } from "../practice/labels";
@@ -10,7 +11,9 @@ const ERROR_ORDER: ErrorType[] = ["order", "direction", "count", "proportion", "
 
 /** 成績 — progress dashboard (FR-13). */
 export function ProgressPage({ data }: { data: KanjiData }) {
-  const { kanji, cards, log, confusions, settings } = useProgress();
+  const { kanji, cards, log, confusions, settings } = useProgress(
+    useShallow((s) => ({ kanji: s.kanji, cards: s.cards, log: s.log, confusions: s.confusions, settings: s.settings })),
+  );
   const control = settings.study === "control"; // study control group: no error analytics
   const now = Date.now();
 

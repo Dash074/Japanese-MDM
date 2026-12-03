@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 const ID = "44444444-4444-4444-4444-444444444444";
 const EMAIL = "two-devices@fude.test";
 const PW = `pw-${Date.now()}`;
-const REF = new URL(env.VITE_SUPABASE_URL).hostname.split(".")[0];
+const REF = env.VITE_SUPABASE_URL ? new URL(env.VITE_SUPABASE_URL).hostname.split(".")[0] : "";
 
 test.beforeAll(async () => {
   await sql(`delete from auth.users where id = '${ID}'`);

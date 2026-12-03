@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router-dom";
 
 type Variant = "primary" | "ghost" | "quiet";
 const VARIANTS: Record<Variant, string> = {
@@ -7,15 +8,18 @@ const VARIANTS: Record<Variant, string> = {
   quiet: "text-ink-muted hover:text-ink bg-transparent",
 };
 
-export function Button({ variant = "ghost", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
-  return (
-    <button
-      {...rest}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-sm px-4 py-2 text-sm font-medium tracking-wide transition
+const buttonClass = (variant: Variant, className: string) =>
+  `inline-flex items-center justify-center gap-1.5 rounded-sm px-4 py-2 text-sm font-medium tracking-wide transition
         focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai
-        disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
-    />
-  );
+        disabled:cursor-not-allowed disabled:opacity-40 ${VARIANTS[variant]} ${className}`;
+
+export function Button({ variant = "ghost", className = "", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return <button {...rest} className={buttonClass(variant, className)} />;
+}
+
+/** A navigation link styled as a button (instead of an invalid <a><button> nesting). */
+export function ButtonLink({ variant = "ghost", className = "", ...rest }: LinkProps & { variant?: Variant }) {
+  return <Link {...rest} className={buttonClass(variant, className)} />;
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {

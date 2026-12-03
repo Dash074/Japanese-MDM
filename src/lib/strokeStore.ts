@@ -1,4 +1,4 @@
-import { createStore, del, entries, get, keys, set, type UseStore } from "idb-keyval";
+import { clear, createStore, del, entries, get, keys, set, type UseStore } from "idb-keyval";
 import type { Device, InputStroke } from "../core/types";
 
 /**
@@ -68,5 +68,15 @@ export async function loadAllStrokes(): Promise<Record<string, RawAttempt>> {
     return Object.fromEntries((await entries<string, { e: Encoded }>(db())).map(([k, v]) => [k, decode(v.e)]));
   } catch {
     return {};
+  }
+}
+
+/** Delete all raw pen data on this device (progress reset / switching accounts). */
+export async function clearStrokes(): Promise<void> {
+  if (!available()) return;
+  try {
+    await clear(db());
+  } catch {
+    /* best-effort */
   }
 }

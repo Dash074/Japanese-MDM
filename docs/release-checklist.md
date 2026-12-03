@@ -3,22 +3,22 @@
 Status of every end-to-end check, and the deployment steps that need an account owner.
 Re-run the automated part any time with the commands in §1.
 
-## 1. Automated checks (all passing on `release/v1.0`, 2026-10-10)
+## 1. Automated checks (all passing on `fix/engineering-audit`, 2026-12-04)
 
 | Area | Command | Result |
 |---|---|---|
 | Types, lint | `npm run typecheck && npm run lint` | clean |
-| Unit + integration | `npm test` | 176 passing |
+| Unit + integration | `npm test` | 210 passing |
 | Browser E2E (dev build): journeys, all screens light/dark × desktop/mobile, a11y (WCAG 2.1 AA), study mode, quiz | `npm run e2e` | passing |
 | **Golden path on the production build:** new learner → 5-kanji review → mix-up → recommended drill → order error → quiz → dashboard → export (14 attempts with raw pen data) → offline practice | `npx playwright test golden-path --project=pwa` | passing, 0 page errors |
 | Production headers (`vercel.json`): strict CSP causes no violations; fonts load; Supabase reachable; deep-link rewrites | `npx playwright test csp --project=pwa` | passing |
 | Offline / installable (production build) | `npx playwright test offline --project=pwa` | passing |
-| Live Supabase: sync round-trip (attempt, card, raw strokes, study group) | `npm run test:sync` | 9/9 |
-| Live Supabase: row-level security | `npm run db:query supabase/tests/rls.sql` | 13/13 |
+| Live Supabase: sync round-trip (attempt, card, raw strokes, study group, late grade, latest-review-wins, read-only attempts) | `npm run test:sync` | 14/14 |
+| Live Supabase: row-level security, limits, server-side card ordering | `npm run db:query supabase/tests/rls.sql` | 25/25 |
 | Live Supabase: two real browsers on one account | `LIVE=1 npx playwright test live-sync --project=desktop` | passing |
-| Live schema = migrations in git | (schema query) | matches; `record_attempts` callable by signed-in users only |
+| Live schema = migrations in git | (schema query) | matches (7 migrations); `record_attempts` / `upsert_cards` callable by signed-in users only |
 | Error-detection accuracy / robustness | `npm run evaluate`, `npm run robustness` | held-out F1 0.937–0.998; 0% false alarms up to 3× noise |
-| Fresh clone installs, tests, builds | `git clone … && npm ci && npm test && npm run build` | passing |
+| Fresh clone installs, tests, builds | `git clone … && npm ci && npm test && npm run build` | passing on 2026-10-10; not re-run after the Dec 2026 dependency upgrades (CI will) |
 | Secrets in git history | `git log -p \| grep` | none |
 
 ## 2. Deploy (needs your accounts)

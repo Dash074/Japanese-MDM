@@ -1,15 +1,39 @@
 /* Fude service worker: offline practice (NFR-04).
- * - App shell + kanji data are precached on install.
+ * - App shell + kanji data are precached on install, together with the build's hashed JS/CSS
+ *   (read from index.html), so the app works offline right after the first visit.
  * - Navigations: network-first, falling back to the cached shell (SPA routes work offline).
+ *   Only successful responses replace the cached shell; each new shell also caches its assets
+ *   and removes assets of older builds, so the cache doesn't grow with every deploy.
  * - Same-origin assets & data: stale-while-revalidate (hashed build assets never change).
  * - Google Fonts: cache-first.
  * - Everything else (e.g. Supabase API) is not touched; the sync layer handles offline itself.
  * Bump VERSION to force clients onto a new cache. */
-const VERSION = "fude-v1";
-const SHELL = ["/", "/data/kanji.json", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
+const VERSION = "fude-v2";
+const SHELL = ["/", "/data/kanji.json", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/theme-init.js"];
+
+/** Hashed build files referenced by an index.html (e.g. /assets/index-abc123.js). */
+const assetsOf = (html) => [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
+
+/** Cache the assets a shell needs and drop cached assets no shell uses any more. */
+async function syncAssets(cache, html) {
+  const wanted = assetsOf(html);
+  await Promise.all(wanted.map((a) => cache.match(a).then((hit) => hit || cache.add(a)).catch(() => {})));
+  const keep = new Set(wanted.map((a) => new URL(a, self.location.origin).href));
+  for (const req of await cache.keys())
+    if (new URL(req.url).pathname.startsWith("/assets/") && !keep.has(req.url)) await cache.delete(req);
+}
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches
+      .open(VERSION)
+      .then(async (c) => {
+        await c.addAll(SHELL);
+        const shell = await c.match("/");
+        if (shell) await syncAssets(c, await shell.text());
+      })
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (e) => {
@@ -27,8 +51,16 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(VERSION).then((c) => c.put("/", copy));
+          // Never let an error page (404/500) become the offline shell.
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            e.waitUntil(
+              caches.open(VERSION).then(async (c) => {
+                await c.put("/", copy.clone());
+                await syncAssets(c, await copy.text());
+              }),
+            );
+          }
           return res;
         })
         .catch(() => caches.match("/")),

@@ -18,8 +18,8 @@ test("new learner: review session → mix-up → recommended drill → quiz → 
 
   // 1. Today: a new learner is offered 5 new kanji.
   await page.goto("/");
-  await expect(page.getByRole("button", { name: /Review.*5 new/ })).toBeVisible();
-  await page.getByRole("button", { name: /Review.*5 new/ }).click();
+  await expect(page.getByRole("link", { name: /Review.*5 new/ })).toBeVisible();
+  await page.getByRole("link", { name: /Review.*5 new/ }).click();
 
   // 2. Review session: intro → write → auto-grade → next, for all 5 new kanji.
   for (let k = 1; k <= 5; k++) {

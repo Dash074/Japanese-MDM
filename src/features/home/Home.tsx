@@ -1,19 +1,27 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
+import { useShallow } from "zustand/react/shallow";
 import { describe, recommend } from "../../core/recommender";
 import type { ErrorType, KanjiData } from "../../core/types";
 import { mastery, pickNext, progressOf, reviewQueue, useProgress } from "../../lib/progress";
-import { Button, Card, Heading } from "../../ui/primitives";
+import { ButtonLink, Card, Heading } from "../../ui/primitives";
 import { drillLink } from "../drill/Drill";
 import { ERROR_LABEL } from "../practice/labels";
 
 export function Home({ data }: { data: KanjiData }) {
-  const store = useProgress();
+  // Only the slices this screen shows: sync bookkeeping (dirty cards, cursors) doesn't re-render it.
+  const store = useProgress(
+    useShallow((s) => ({ kanji: s.kanji, confusions: s.confusions, cards: s.cards, newToday: s.newToday, settings: s.settings, log: s.log })),
+  );
   const { kanji: progress, confusions } = store;
   const next = pickNext(data, progress);
   const queue = reviewQueue(data.scope, store);
   // Study control group gets no error-driven guidance (implementation.md §7.5).
   const control = store.settings.study === "control";
-  const recs = control ? [] : recommend(data, store.log, queue.due.length).filter((r) => r.kind !== "clear-reviews");
+  const recs = useMemo(
+    () => (control ? [] : recommend(data, store.log, queue.due.length).filter((r) => r.kind !== "clear-reviews")),
+    [control, data, store.log, queue.due.length],
+  );
   const practised = data.scope.filter((c) => progressOf(progress, c).attempts > 0);
   const mastered = data.scope.filter((c) => mastery(progressOf(progress, c)) === 2);
 
@@ -34,19 +42,15 @@ export function Home({ data }: { data: KanjiData }) {
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">
             {queue.due.length + queue.fresh.length > 0 ? (
-              <Link to="/review">
-                <Button variant="primary" className="px-6 py-3 text-base">
+              <ButtonLink to="/review" variant="primary" className="px-6 py-3 text-base">
                   復習 · Review {queue.due.length > 0 && <b>{queue.due.length} due</b>}
                   {queue.due.length > 0 && queue.fresh.length > 0 && " + "}
                   {queue.fresh.length > 0 && <span>{queue.fresh.length} new</span>}
-                </Button>
-              </Link>
+              </ButtonLink>
             ) : (
-              <Link to={`/practice/${next}`}>
-                <Button variant="primary" className="px-6 py-3 text-base">
-                  練習 · Practise <span className="font-kanji text-xl">{next}</span>
-                </Button>
-              </Link>
+              <ButtonLink to={`/practice/${next}`} variant="primary" className="px-6 py-3 text-base">
+                練習 · Practise <span className="font-kanji text-xl">{next}</span>
+              </ButtonLink>
             )}
             {queue.due.length + queue.fresh.length > 0 && (
               <Link to={`/practice/${next}`} className="text-sm text-ai hover:underline">or free practice →</Link>

@@ -7,7 +7,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { newCard, review } from "../src/core/scheduler/index.ts";
 import type { AttemptLog } from "../src/lib/progress.ts";
-import { fromAttemptRow, fromCardRow, toAttemptPayload, toCardRow } from "../src/lib/sync.ts";
+import { ATTEMPT_COLUMNS, CARD_COLUMNS, fromAttemptRow, fromCardRow, toAttemptPayload, toCardRow } from "../src/lib/sync.ts";
 import { encode } from "../src/lib/strokeStore.ts";
 import { env, sql } from "./db.ts";
 
@@ -42,8 +42,26 @@ try {
   check("re-sent attempt is ignored", r1b.data === 0, r1b.error?.message);
 
   const card = review(review(newCard(Date.UTC(2026, 9, 1)), 3, Date.UTC(2026, 9, 1)), 3, Date.UTC(2026, 9, 4));
-  const r2 = await db.from("cards").upsert([toCardRow(s.user.id, "右", card, "blank")]);
-  check("cards upsert", !r2.error, r2.error?.message);
+  const r2 = await db.rpc("upsert_cards", { cards: [toCardRow(s.user.id, "右", card, "blank")] });
+  check("upsert_cards stores the card", r2.data === 1, r2.error?.message);
+  const older = review(newCard(Date.UTC(2026, 9, 1)), 1, Date.UTC(2026, 9, 2));
+  const r2b = await db.rpc("upsert_cards", { cards: [toCardRow(s.user.id, "右", older, "trace")] });
+  check("an older card does not overwrite a newer one", r2b.data === 0, r2b.error?.message);
+
+  const late = await db.rpc("record_attempts", { batch: [toAttemptPayload({ ...attempt, grade: 4 })] });
+  const lateRow = await db.from("attempts").select("final_rating").eq("client_id", attempt.id).single();
+  check("a late grade updates the stored attempt", late.data === 0 && lateRow.data?.final_rating === 4, late.error?.message);
+  await db.rpc("record_attempts", { batch: [toAttemptPayload(attempt)] }); // restore grade 3 for the round-trip check
+
+  const direct = await db.from("attempts").insert({ client_id: "direct", user_id: s.user.id, kanji: "木", mode: "practice",
+    guide_level: "trace", device: "pen", best_match: "木", score: 1, stroke_count: 4, duration_ms: 1, hesitation_ms: 0,
+    client_created_at: new Date().toISOString() });
+  check("direct writes to attempts are refused", !!direct.error);
+
+  const pulled = await db.from("attempts").select(ATTEMPT_COLUMNS);
+  check("app's pull query works (no raw strokes)", !pulled.error && pulled.data?.length === 1 && !("strokes" in (pulled.data?.[0] ?? {})), pulled.error?.message);
+  const cardPull = await db.from("cards").select(CARD_COLUMNS);
+  check("app's card pull query works", !cardPull.error && cardPull.data?.length === 1, cardPull.error?.message);
 
   const a = await db.from("attempts").select("*");
   const gotA = fromAttemptRow(a.data![0]) as Record<string, unknown>, wantA = { ...attempt, synced: true } as Record<string, unknown>;

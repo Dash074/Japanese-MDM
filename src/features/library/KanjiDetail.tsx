@@ -5,15 +5,23 @@ import { progressOf, useProgress } from "../../lib/progress";
 import { GenkoGrid } from "../../ui/InkCanvas";
 import { KanjiGlyph } from "../../ui/KanjiGlyph";
 import { ExampleWords } from "../../ui/ExampleWords";
-import { Button, Card, Pill } from "../../ui/primitives";
-import { ERROR_LABEL } from "../practice/labels";
+import { Button, ButtonLink, Card, Pill } from "../../ui/primitives";
+import { ERROR_LABEL, LEVEL_LABEL } from "../practice/labels";
 
 export function KanjiDetail({ data }: { data: KanjiData }) {
   const { char = "" } = useParams();
   const entry = data.kanji[char];
   const [play, setPlay] = useState(1);
-  const p = useProgress((s) => progressOf(s.kanji, char));
-  if (!entry?.taught) return <p className="py-20 text-center">This kanji is not in the N5 scope.</p>;
+  // Select the stored record (stable reference); progressOf's fresh() default would be a new object every time.
+  const stored = useProgress((s) => s.kanji[char]);
+  const p = stored ?? progressOf({}, char);
+  if (!entry?.taught)
+    return (
+      <section className="py-20 text-center">
+        <p>This kanji is not in the N5 scope.</p>
+        <Link to="/library" className="mt-3 inline-block text-ai hover:underline">← All kanji</Link>
+      </section>
+    );
 
   const errs = Object.entries(p.errors) as [ErrorType, number][];
   return (
@@ -27,9 +35,7 @@ export function KanjiDetail({ data }: { data: KanjiData }) {
         </div>
         <div className="mt-3 flex gap-2">
           <Button onClick={() => setPlay((x) => x + 1)}>▶ Replay</Button>
-          <Link to={`/practice/${char}`} className="flex-1">
-            <Button variant="primary" className="w-full">練習 Practice</Button>
-          </Link>
+          <ButtonLink to={`/practice/${char}`} variant="primary" className="flex-1">練習 Practice</ButtonLink>
         </div>
       </div>
       <div className="space-y-4">
@@ -80,7 +86,7 @@ export function KanjiDetail({ data }: { data: KanjiData }) {
           ) : (
             <div className="mt-2 space-y-2 text-sm">
               <p>
-                {p.attempts} attempts · {p.clean} clean · guide <Pill tone="ai">{p.level}</Pill>
+                {p.attempts} attempts · {p.clean} clean · guide <Pill tone="ai">{LEVEL_LABEL[p.level].jp} {LEVEL_LABEL[p.level].en}</Pill>
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {errs.map(([t, n]) => (

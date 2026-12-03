@@ -3,7 +3,9 @@
 Running record of what is done, in progress, and next. Plan: [implementation.md](implementation.md).
 Legend: ✅ done · 🔄 in progress · ⏳ not started · ⚠️ blocked / needs input
 
-_Last updated: 2026-10-10_
+_Last updated: 2026-12-04_
+
+> **2026-12-04 — engineering audit & hardening** (branch `fix/engineering-audit`): palm/multi-pointer stroke corruption, sync integrity (account ownership, incremental pulls, late grades, server-side latest-review-wins), crash containment, Settings gear, service-worker precache, dependency patches. Tests now: 210 unit · 37 E2E · live RLS 25/25 · live sync 14/14. Report: [engineering-report-2026-12.md](engineering-report-2026-12.md). Owner actions: [OWNER-TODO.md](OWNER-TODO.md).
 
 ## Summary
 

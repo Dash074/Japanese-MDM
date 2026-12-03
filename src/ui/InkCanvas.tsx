@@ -11,28 +11,48 @@ type Props = {
   onSize?: (px: number) => void;
 };
 
+/** Touches within this long after any pen activity (contact or hover) are treated as a resting palm. */
 const PALM_WINDOW_MS = 800;
+/** Samples closer than this (CSS px) to the previous one are dropped. */
+const MIN_STEP = 0.75;
+
+const deviceOf = (type: string): Device => (type === "pen" ? "pen" : type === "touch" ? "touch" : "mouse");
+
+/** Scale strokes from an old canvas size to a new one (strokes are stored in CSS px). */
+export function rescaleStrokes(strokes: InputStroke[], from: number, to: number): InputStroke[] {
+  if (!from || !to || from === to) return strokes;
+  const k = to / from;
+  return strokes.map((s) => s.map((p) => ({ ...p, x: p.x * k, y: p.y * k })));
+}
 
 /**
  * Square writing surface. Captures pen / touch / mouse via Pointer Events,
  * including coalesced high-rate samples and pressure/tilt (FR-04, NFR-02).
+ *
+ * Only the pointer that started a stroke can extend or end it, so a resting palm or a
+ * second finger can't splice points into (or cut short) the stroke being written. A pen
+ * takes precedence over a touch stroke that is still in progress.
  */
 export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, onSize }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(0);
   const current = useRef<InputStroke | null>(null);
+  /** pointerId of the pointer drawing `current`. */
+  const active = useRef<number | null>(null);
   const device = useRef<Device>("mouse");
-  const lastPen = useRef(0);
+  const lastPen = useRef(-Infinity);
+  const ink = useRef("#1e1b18");
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
+  const sizeRef = useRef(size);
+  const cb = useRef({ onChange, onStrokeEnd });
+  cb.current = { onChange, onStrokeEnd };
 
   const width = useCallback((p: InputPoint) => {
     const base = Math.max(3, size * 0.022);
     return device.current === "pen" && p.p !== undefined ? base * (0.45 + 0.9 * p.p) : base;
   }, [size]);
-
-  const inkColor = () => getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#1e1b18";
 
   const drawSegment = useCallback((ctx: CanvasRenderingContext2D, a: InputPoint, b: InputPoint) => {
     ctx.lineWidth = (width(a) + width(b)) / 2;
@@ -47,13 +67,15 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     if (!c) return;
     const ctx = c.getContext("2d")!;
     const dpr = window.devicePixelRatio || 1;
+    ink.current = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim() || "#1e1b18";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    ctx.strokeStyle = inkColor();
-    ctx.fillStyle = inkColor();
+    ctx.strokeStyle = ink.current;
+    ctx.fillStyle = ink.current;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (const s of strokesRef.current) {
+    const all = current.current ? [...strokesRef.current, current.current] : strokesRef.current;
+    for (const s of all) {
       if (s.length === 1) {
         ctx.beginPath();
         ctx.arc(s[0].x, s[0].y, width(s[0]) / 2, 0, Math.PI * 2);
@@ -78,6 +100,17 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
   useEffect(() => {
     const c = canvas.current;
     if (!c || !size) return;
+    // Strokes are in CSS px: when the cell is resized (window resize, tablet rotation),
+    // scale what has been written so it stays aligned with the grid and the guide.
+    const prev = sizeRef.current;
+    sizeRef.current = size;
+    if (prev && prev !== size) {
+      if (current.current) current.current = rescaleStrokes([current.current], prev, size)[0];
+      if (strokesRef.current.length) {
+        strokesRef.current = rescaleStrokes(strokesRef.current, prev, size);
+        cb.current.onChange(strokesRef.current, device.current);
+      }
+    }
     const dpr = window.devicePixelRatio || 1;
     c.width = size * dpr;
     c.height = size * dpr;
@@ -86,8 +119,19 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
 
   useEffect(redraw, [strokes, redraw]);
 
-  const toPoint = (e: PointerEvent): InputPoint => {
-    const r = canvas.current!.getBoundingClientRect();
+  // Re-ink when the theme changes (explicit toggle or OS light/dark switch).
+  useEffect(() => {
+    const mo = new MutationObserver(redraw);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    mq?.addEventListener?.("change", redraw);
+    return () => {
+      mo.disconnect();
+      mq?.removeEventListener?.("change", redraw);
+    };
+  }, [redraw]);
+
+  const toPoint = (e: PointerEvent, r: DOMRect): InputPoint => {
     const pt: InputPoint = { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp };
     if (e.pointerType === "pen") {
       pt.p = e.pressure;
@@ -99,35 +143,50 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     return pt;
   };
 
-  const accept = (e: React.PointerEvent) => {
-    if (disabled) return false;
-    if (e.pointerType === "pen") lastPen.current = e.timeStamp;
-    // Palm rejection: ignore touches while a pen is in use.
-    if (e.pointerType === "touch" && e.timeStamp - lastPen.current < PALM_WINDOW_MS) return false;
-    if (e.pointerType === "mouse" && e.button !== 0) return false;
-    return true;
+  /** Abandon the stroke in progress without committing it. */
+  const abort = () => {
+    current.current = null;
+    active.current = null;
+    redraw();
   };
 
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!accept(e) || current.current) return;
+    if (disabled) return;
+    const type = e.pointerType;
+    if (type === "pen") lastPen.current = e.timeStamp;
+    if (type === "mouse" && e.button !== 0) return;
+    // Palm rejection: ignore touches while a pen is (or was just) in use.
+    if (type === "touch" && e.timeStamp - lastPen.current < PALM_WINDOW_MS) return;
+    if (current.current) {
+      // A pen beats a touch stroke already in progress (usually the palm landed first).
+      if (type === "pen" && device.current === "touch") abort();
+      else return;
+    }
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    device.current = e.pointerType === "pen" ? "pen" : e.pointerType === "touch" ? "touch" : "mouse";
-    current.current = [toPoint(e.nativeEvent)];
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* pointer already gone (InvalidPointerId): keep drawing without capture */
+    }
+    active.current = e.pointerId;
+    device.current = deviceOf(type);
+    current.current = [toPoint(e.nativeEvent, e.currentTarget.getBoundingClientRect())];
     redraw();
   };
 
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const s = current.current;
-    if (!s) return;
+    // Pen hover counts as pen activity for palm rejection.
     if (e.pointerType === "pen") lastPen.current = e.timeStamp;
-    const ctx = canvas.current!.getContext("2d")!;
-    ctx.strokeStyle = inkColor();
-    const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+    const s = current.current;
+    if (!s || e.pointerId !== active.current) return;
+    const ctx = e.currentTarget.getContext("2d")!;
+    ctx.strokeStyle = ink.current;
+    const r = e.currentTarget.getBoundingClientRect();
+    const events = e.nativeEvent.getCoalescedEvents?.() ?? [];
     for (const ev of events.length ? events : [e.nativeEvent]) {
-      const pt = toPoint(ev);
+      const pt = toPoint(ev, r);
       const prev = s[s.length - 1];
-      if (Math.hypot(pt.x - prev.x, pt.y - prev.y) < 0.75) continue;
+      if (Math.hypot(pt.x - prev.x, pt.y - prev.y) < MIN_STEP) continue;
       s.push(pt);
       drawSegment(ctx, prev, pt);
     }
@@ -135,9 +194,16 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
 
   const onUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = current.current;
-    if (!s) return;
+    if (!s || e.pointerId !== active.current) return;
+    // The browser/OS cancelled a touch (e.g. it decided it was a palm): drop it.
+    if (e.type === "pointercancel" && device.current === "touch") return abort();
     current.current = null;
-    if (e.type === "pointerup") s.push(toPoint(e.nativeEvent));
+    active.current = null;
+    if (e.type === "pointerup") {
+      const pt = toPoint(e.nativeEvent, e.currentTarget.getBoundingClientRect());
+      const prev = s[s.length - 1];
+      if (s.length === 1 || Math.hypot(pt.x - prev.x, pt.y - prev.y) >= MIN_STEP) s.push(pt);
+    }
     const next = [...strokesRef.current, s];
     onChange(next, device.current);
     onStrokeEnd?.(next, device.current);

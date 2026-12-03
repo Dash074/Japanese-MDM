@@ -1,19 +1,21 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { autoRate, formatInterval, GRADE_LABEL, newCard, preview, type Grade } from "../../core/scheduler";
 import type { Analysis, KanjiData } from "../../core/types";
 import { baseline, progressOf, reviewQueue, useProgress } from "../../lib/progress";
+import { useShallow } from "zustand/react/shallow";
 import { GenkoGrid } from "../../ui/InkCanvas";
 import { ExampleWords } from "../../ui/ExampleWords";
 import { KanjiGlyph } from "../../ui/KanjiGlyph";
-import { Button, Card, Hanko, Heading } from "../../ui/primitives";
+import { Button, ButtonLink, Card, Hanko, Heading } from "../../ui/primitives";
 import { WritingExercise } from "../practice/WritingExercise";
 
 type Item = { char: string; isNew: boolean; retry?: boolean };
 
 /** 復習 — FSRS review session with automatic grading (FR-08, FR-09). */
 export function Review({ data }: { data: KanjiData }) {
-  const store = useProgress();
+  const store = useProgress(
+    useShallow((s) => ({ settings: s.settings, log: s.log, kanji: s.kanji, cards: s.cards, grade: s.grade })),
+  );
   const manual = store.settings.study === "control";
   // Snapshot the queue when the session starts so it doesn't shift under the learner.
   const [queue, setQueue] = useState<Item[]>(() => {
@@ -147,7 +149,7 @@ function Done({ tally }: { tally: Record<Grade, number> }) {
         ))}
       </div>
       <p className="text-sm text-ink-muted">{total} reviews. Your schedule has been updated.</p>
-      <Link to="/"><Button variant="primary">今日に戻る · Back to Today</Button></Link>
+      <ButtonLink to="/" variant="primary">今日に戻る · Back to Today</ButtonLink>
     </section>
   );
 }
@@ -155,16 +157,17 @@ function Done({ tally }: { tally: Record<Grade, number> }) {
 function Empty({ data }: { data: KanjiData }) {
   const cards = useProgress((s) => s.cards);
   const next = Math.min(...Object.values(cards).map((c) => c.due));
+  const remaining = data.scope.length - Object.keys(cards).length;
   return (
     <section className="mx-auto max-w-md space-y-4 py-12 text-center">
       <Heading jp="復習なし" en="Nothing due" className="justify-center" />
       <p className="text-ink-muted">
         {Number.isFinite(next)
-          ? `Next review in ${formatTime(next - Date.now())}. You've also used today's new-kanji allowance.`
+          ? `Next review in ${formatTime(next - Date.now())}. ${remaining > 0 ? "You've also used today's new-kanji allowance." : "Every N5 kanji has been introduced."}`
           : "You've introduced all the kanji for today."}
       </p>
-      <Link to="/practice"><Button variant="primary">自由練習 · Free practice</Button></Link>
-      <p className="text-xs text-ink-muted">{data.scope.length - Object.keys(cards).length} N5 kanji not yet introduced.</p>
+      <ButtonLink to="/practice" variant="primary">自由練習 · Free practice</ButtonLink>
+      {remaining > 0 && <p className="text-xs text-ink-muted">{remaining} N5 kanji not yet introduced.</p>}
     </section>
   );
 }

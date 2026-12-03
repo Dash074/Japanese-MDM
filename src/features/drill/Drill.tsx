@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { describe, drillFor, type Recommendation } from "../../core/recommender";
+import { describe, drillFor, parseRecommendation, type Recommendation } from "../../core/recommender";
 import type { KanjiData } from "../../core/types";
-import { Button, Card, Hanko, Heading } from "../../ui/primitives";
+import { Button, ButtonLink, Card, Hanko, Heading } from "../../ui/primitives";
 import { WritingExercise } from "../practice/WritingExercise";
 
 export const drillLink = (r: Recommendation) => `/drill?r=${encodeURIComponent(JSON.stringify(r))}`;
@@ -12,7 +12,7 @@ export function Drill({ data }: { data: KanjiData }) {
   const [params] = useSearchParams();
   const rec = useMemo<Recommendation | null>(() => {
     try {
-      return JSON.parse(params.get("r") ?? "null");
+      return parseRecommendation(JSON.parse(params.get("r") ?? "null"));
     } catch {
       return null;
     }
@@ -38,7 +38,7 @@ export function Drill({ data }: { data: KanjiData }) {
         <p className="text-ink-muted">{clean} of {items.length} written without mistakes.</p>
         <div className="flex justify-center gap-2">
           <Button onClick={() => { setI(0); setClean(0); }}>↺ Repeat</Button>
-          <Link to="/"><Button variant="primary">今日 · Today</Button></Link>
+          <ButtonLink to="/" variant="primary">今日 · Today</ButtonLink>
         </div>
       </section>
     );

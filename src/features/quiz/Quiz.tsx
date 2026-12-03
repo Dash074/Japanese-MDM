@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { makeQuiz, type Question } from "../../core/quiz";
 import type { KanjiData } from "../../core/types";
 import { useProgress } from "../../lib/progress";
-import { Button, Card, Hanko, Heading } from "../../ui/primitives";
+import { Button, ButtonLink, Card, Hanko, Heading } from "../../ui/primitives";
 
 const KIND_LABEL: Record<Question["kind"], string> = {
   "meaning-to-kanji": "意味 Meaning",
@@ -86,7 +86,7 @@ export function Quiz({ data }: { data: KanjiData }) {
         )}
         <div className="flex justify-center gap-2">
           <Button onClick={restart}>↺ New quiz</Button>
-          <Link to="/"><Button variant="primary">今日 · Today</Button></Link>
+          <ButtonLink to="/" variant="primary">今日 · Today</ButtonLink>
         </div>
       </section>
     );

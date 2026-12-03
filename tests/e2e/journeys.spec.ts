@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => fresh(page));
 test("library → 山 → practise correctly → hanko", async ({ page }) => {
   await page.goto("/library");
   await page.getByRole("link", { name: "山" }).click();
-  await page.getByRole("button", { name: /Practice/ }).click();
+  await page.getByRole("link", { name: /練習 Practice/ }).click();
   await writeKanji(page, "山");
   await page.getByRole("button", { name: /Check/ }).click();
   await expect(page.getByText("Beautiful — no mistakes.")).toBeVisible();
@@ -15,6 +15,7 @@ test("library → 山 → practise correctly → hanko", async ({ page }) => {
 });
 
 test("右 with strokes 1 and 2 swapped → stroke-order error", async ({ page }) => {
+  test.slow(); // ~24 s of a 30 s budget under parallel load
   await page.goto("/practice/右");
   const s = strokesOf("右");
   await draw(page, [s[1], s[0], ...s.slice(2)]);
@@ -38,6 +39,7 @@ test("writing 左 for 右 twice → look-alike + drill recommended on Today", as
 });
 
 test("review: new kanji intro → write → auto-grade → next", async ({ page }) => {
+  test.slow(); // ~25 s of a 30 s budget under parallel load
   await page.goto("/review");
   await expect(page.getByText("新しい漢字")).toBeVisible();
   const first = (await page.locator("text=/1 \\/ 5 · new/").count()) > 0;

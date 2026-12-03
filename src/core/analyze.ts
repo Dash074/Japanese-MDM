@@ -21,9 +21,16 @@ function refPaths(data: KanjiData, char: string): Path[] {
   return r;
 }
 
-/** Drop accidental taps; keeps raw strokes aligned with the prepared ones. */
+const finite = (p: InputStroke[number]) => Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.t);
+
+/**
+ * Drop corrupt samples (non-finite coordinates or time, e.g. from damaged imported/synced data)
+ * and accidental taps; keeps raw strokes aligned with the prepared ones.
+ */
 function cleanStrokes(strokes: InputStroke[], size: number): InputStroke[] {
-  return strokes.filter((s) => s.length > 0 && pathLength(s.map((p) => [p.x / size, p.y / size])) >= CONFIG.minStrokeLength);
+  return strokes
+    .map((s) => s.filter(finite))
+    .filter((s) => s.length > 0 && pathLength(s.map((p) => [p.x / size, p.y / size])) >= CONFIG.minStrokeLength);
 }
 
 export function matchAgainst(data: KanjiData, user: Path[], char: string): MatchResult {
@@ -38,11 +45,13 @@ function timing(strokes: InputStroke[]) {
     drawing += s.at(-1)!.t - s[0].t;
     if (i > 0) hesitation += Math.max(0, s[0].t - strokes[i - 1].at(-1)!.t - CONFIG.hesitationAllowanceMs);
   });
-  return { totalMs: last - first, hesitationMs: hesitation, meanStrokeMs: drawing / strokes.length };
+  // Clamp: out-of-order timestamps (clock jumps, merged devices) must not yield negative times.
+  return { totalMs: Math.max(0, last - first), hesitationMs: hesitation, meanStrokeMs: Math.max(0, drawing / strokes.length) };
 }
 
 /** Full analysis of one attempt (FR-05). */
 export function analyze(data: KanjiData, attempt: Attempt): Analysis {
+  if (!data.kanji[attempt.target]) throw new Error(`analyze: unknown kanji ${attempt.target}`);
   const raw = cleanStrokes(attempt.strokes, attempt.size);
   const t = timing(raw);
   if (raw.length === 0)
