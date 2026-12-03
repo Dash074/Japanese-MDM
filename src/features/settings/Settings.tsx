@@ -1,12 +1,15 @@
 import { useRef, useState } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useProgress } from "../../lib/progress";
-import { loadAllStrokes } from "../../lib/strokeStore";
+import { clearStrokes, loadAllStrokes } from "../../lib/strokeStore";
 import { Button, Card, Heading } from "../../ui/primitives";
 import { Account } from "../auth/Account";
 
 /** 設定 — settings, pen test and data export (FR-14, FR-15). */
 export function Settings() {
-  const { settings, setSettings, log, cards, kanji, reset } = useProgress();
+  const { settings, setSettings, log, cards, kanji, reset } = useProgress(
+    useShallow((s) => ({ settings: s.settings, setSettings: s.setSettings, log: s.log, cards: s.cards, kanji: s.kanji, reset: s.reset })),
+  );
   const [confirming, setConfirming] = useState(false);
 
   const download = (name: string, body: string, type: string) => {
@@ -15,7 +18,8 @@ export function Settings() {
     a.href = url;
     a.download = name;
     a.click();
-    URL.revokeObjectURL(url);
+    // Revoking synchronously can cancel the download in some browsers.
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
   const stamp = new Date().toISOString().slice(0, 10);
   // Raw strokes (from IndexedDB) are attached per attempt so exports can become test fixtures.
@@ -99,7 +103,7 @@ export function Settings() {
           ) : (
             <span className="ml-auto flex items-center gap-2 text-sm">
               Delete everything?
-              <Button variant="primary" onClick={() => { reset(); setConfirming(false); }}>Yes, reset</Button>
+              <Button variant="primary" onClick={() => { reset(); void clearStrokes(); setConfirming(false); }}>Yes, reset</Button>
               <Button onClick={() => setConfirming(false)}>Cancel</Button>
             </span>
           )}

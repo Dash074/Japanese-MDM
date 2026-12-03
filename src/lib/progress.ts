@@ -57,6 +57,10 @@ type State = {
   settings: Settings;
   /** Kanji whose review card changed since the last upload. */
   dirtyCards: string[];
+  /** Account (user id) the local data belongs to; set on first sync. Guards shared devices. */
+  owner?: string;
+  /** Sync pull cursors: server `updated_at` of the newest attempt / card already pulled. */
+  pulledAt?: { attempts?: string; cards?: string };
 
   record: (a: Analysis, meta: { mode: Mode; level: GuideLevel; device: string; strokes: number; auto?: Grade }) => string;
   /** (record returns the new attempt id, used to key its raw strokes.) */
@@ -65,12 +69,34 @@ type State = {
   /** A quiz answer that picked a look-alike counts toward the personal confusion graph. */
   recordQuizConfusion: (target: string, chosen: string) => void;
   reset: () => void;
-  markSynced: (ids: string[]) => void;
+  /** Mark uploaded attempts; with `sentGrades`, only those whose grade hasn't changed since. */
+  markSynced: (ids: string[], sentGrades?: Record<string, Grade | undefined>) => void;
   clearDirty: (chars: string[]) => void;
   mergeRemote: (cards: Record<string, StoredCard>, entries: AttemptLog[], levels?: Record<string, GuideLevel>) => void;
+  setOwner: (id: string | undefined) => void;
+  setPulledAt: (p: { attempts?: string; cards?: string }) => void;
 };
 
 const LOG_LIMIT = 2000;
+const PERSIST_KEY = "fude-progress-v1";
+
+/**
+ * Cap the attempt log at LOG_LIMIT, dropping the oldest *synced* entries first:
+ * attempts not yet uploaded are never discarded.
+ */
+export function trimLog(log: AttemptLog[], limit = LOG_LIMIT): AttemptLog[] {
+  let excess = log.length - limit;
+  if (excess <= 0) return log;
+  const out: AttemptLog[] = [];
+  for (const e of log) {
+    if (excess > 0 && e.synced) {
+      excess--;
+      continue;
+    }
+    out.push(e);
+  }
+  return out;
+}
 
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -107,6 +133,8 @@ const INITIAL = {
   newToday: { day: "", chars: [] },
   settings: { dailyNew: 5, live: true, study: "full" } as Settings,
   dirtyCards: [] as string[],
+  owner: undefined as string | undefined,
+  pulledAt: undefined as { attempts?: string; cards?: string } | undefined,
 };
 
 export const useProgress = create<State>()(
@@ -143,7 +171,7 @@ export const useProgress = create<State>()(
         set({
           kanji: { ...s.kanji, [a.target]: next },
           confusions,
-          log: [...s.log, entry].slice(-LOG_LIMIT),
+          log: trimLog([...s.log, entry]),
           ...(levelChanged ? { dirtyCards: [...new Set([...s.dirtyCards, a.target])] } : {}),
         });
         return entry.id;
@@ -166,9 +194,13 @@ export const useProgress = create<State>()(
         set({ cards: { ...s.cards, [char]: card }, newToday, log, dirtyCards: [...new Set([...s.dirtyCards, char])] });
         return card;
       },
-      markSynced: (ids) => {
+      markSynced: (ids, sentGrades) => {
         const set_ = new Set(ids);
-        set({ log: get().log.map((e) => (set_.has(e.id) ? { ...e, synced: true } : e)) });
+        set({
+          log: get().log.map((e) =>
+            set_.has(e.id) && (!sentGrades || sentGrades[e.id] === e.grade) ? { ...e, synced: true } : e,
+          ),
+        });
       },
       clearDirty: (chars) => set({ dirtyCards: get().dirtyCards.filter((c) => !chars.includes(c)) }),
       mergeRemote: (cards, entries, levels = {}) => {
@@ -179,6 +211,8 @@ export const useProgress = create<State>()(
           if (!merged[k] || (c.last_review ?? 0) > (merged[k].last_review ?? 0)) merged[k] = c;
         const known = new Set(s.log.map((e) => e.id));
         const added = entries.filter((e) => !known.has(e.id));
+        // A grade given on another device after the attempt was uploaded (no local grade yet).
+        const remoteGrade = new Map(entries.filter((e) => e.grade !== undefined).map((e) => [e.id, e.grade]));
 
         // Fold only newly pulled attempts into the per-kanji counters and the confusion graph,
         // so a second device shows the same progress without double-counting.
@@ -201,7 +235,10 @@ export const useProgress = create<State>()(
         // Guide level from the cloud for kanji this device has never practised.
         for (const [k, level] of Object.entries(levels)) if (!s.kanji[k]) kanji[k] = { ...(kanji[k] ?? fresh()), level };
 
-        const log = [...s.log, ...added].sort((a, b) => a.at - b.at).slice(-LOG_LIMIT);
+        const local = s.log.map((e) =>
+          e.grade === undefined && remoteGrade.has(e.id) ? { ...e, grade: remoteGrade.get(e.id) } : e,
+        );
+        const log = trimLog([...local, ...added].sort((a, b) => a.at - b.at));
         set({ cards: merged, log, kanji, confusions });
       },
       recordQuizConfusion: (target, chosen) => {
@@ -209,10 +246,12 @@ export const useProgress = create<State>()(
         set({ confusions: { ...get().confusions, [key]: (get().confusions[key] ?? 0) + 1 } });
       },
       setSettings: (p) => set({ settings: { ...get().settings, ...p } }),
+      setOwner: (owner) => set({ owner }),
+      setPulledAt: (p) => set({ pulledAt: { ...get().pulledAt, ...p } }),
       reset: () => set(INITIAL),
     }),
     {
-      name: "fude-progress-v1",
+      name: PERSIST_KEY,
       version: 3,
       migrate: (old, version) => {
         const s = { ...INITIAL, ...(old as object) } as unknown as State;
@@ -225,6 +264,13 @@ export const useProgress = create<State>()(
     },
   ),
 );
+
+// Keep tabs in step: another tab saved progress → reload it here, so this tab's next save
+// doesn't overwrite that tab's attempts with a stale copy.
+if (typeof window !== "undefined")
+  window.addEventListener("storage", (e) => {
+    if (e.key === PERSIST_KEY && e.newValue !== null) void useProgress.persist.rehydrate();
+  });
 
 function safeStorage(): StateStorage {
   try {
