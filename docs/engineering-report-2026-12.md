@@ -1,6 +1,6 @@
 # Engineering report — audit and hardening, December 2026
 
-Branch `fix/engineering-audit`, 7 commits on `develop`. Approved scope: roadmap phases 1–4 and a Settings gear icon. The pen-stabilization proposal and the other product decisions are **not** implemented; they are waiting for approval (§8).
+Branch `fix/engineering-audit`, on top of `develop` (not yet merged). Approved scope: roadmap phases 1–4 and a Settings gear icon. The pen-stabilization proposal and the other product decisions are **not** implemented; they are waiting for approval (§8).
 
 ## 1. Starting point
 
