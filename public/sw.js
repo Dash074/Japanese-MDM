@@ -11,13 +11,17 @@
 const VERSION = "fude-v2";
 const SHELL = ["/", "/data/kanji.json", "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/theme-init.js"];
 
+/** Cached files are keyed by URL alone: a `Vary: Origin` (sent by some servers, and the page's
+ * crossorigin script/style requests carry an Origin header) must not turn a cached asset into a miss offline. */
+const ANY = { ignoreVary: true };
+
 /** Hashed build files referenced by an index.html (e.g. /assets/index-abc123.js). */
 const assetsOf = (html) => [...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]))];
 
 /** Cache the assets a shell needs and drop cached assets no shell uses any more. */
 async function syncAssets(cache, html) {
   const wanted = assetsOf(html);
-  await Promise.all(wanted.map((a) => cache.match(a).then((hit) => hit || cache.add(a)).catch(() => {})));
+  await Promise.all(wanted.map((a) => cache.match(a, ANY).then((hit) => hit || cache.add(a)).catch(() => {})));
   const keep = new Set(wanted.map((a) => new URL(a, self.location.origin).href));
   for (const req of await cache.keys())
     if (new URL(req.url).pathname.startsWith("/assets/") && !keep.has(req.url)) await cache.delete(req);
@@ -63,7 +67,7 @@ self.addEventListener("fetch", (e) => {
           }
           return res;
         })
-        .catch(() => caches.match("/")),
+        .catch(() => caches.match("/", ANY)),
     );
     return;
   }
@@ -71,7 +75,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin === self.location.origin) {
     e.respondWith(
       caches.open(VERSION).then(async (c) => {
-        const cached = await c.match(req);
+        const cached = await c.match(req, ANY);
         const fresh = fetch(req)
           .then((res) => {
             if (res.ok) c.put(req, res.clone());
