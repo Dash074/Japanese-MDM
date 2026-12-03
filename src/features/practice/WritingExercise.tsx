@@ -76,23 +76,27 @@ export function WritingExercise(p: Props) {
     setLevelChange(null);
   }, []);
 
-  // Reset when the kanji or the chosen level changes, but not when recording this attempt
-  // promoted/demoted the guide level: the result must stay on screen (new level applies next time).
-  const resultRef = useRef(result);
-  resultRef.current = result;
+  // Start over when the kanji changes. A level change keeps what has been written (the learner
+  // may switch guide mid-kanji), and so does a promotion/demotion caused by recording an attempt.
   const prevChar = useRef(char);
   useEffect(() => {
-    if (prevChar.current === char && resultRef.current) return;
-    if (prevChar.current !== char) setRound(0);
+    if (prevChar.current === char) return;
     prevChar.current = char;
+    setRound(0);
     reset();
-  }, [char, level, reset]);
+  }, [char, reset]);
+  useEffect(() => setFlash(null), [level]);
 
   // Play the stroke order once when a kanji appears (not in Recall); stop when it has finished.
   const showDemo = !!p.demo && level !== "recall";
+  const showDemoRef = useRef(showDemo);
+  showDemoRef.current = showDemo;
   useEffect(() => {
-    setDemo(showDemo ? Date.now() : null);
-  }, [char, showDemo]);
+    setDemo(showDemoRef.current ? Date.now() : null);
+  }, [char]);
+  useEffect(() => {
+    if (!showDemo) setDemo(null);
+  }, [showDemo]);
   const demoMs = (entry.strokes.length + 1) * DEMO_STROKE_S * 1000;
   useEffect(() => {
     if (demo === null) return;
@@ -143,6 +147,12 @@ export function WritingExercise(p: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [check, reset, undo, result, onContinue, canContinue, allowRetry, more]);
+
+  // Magnetic guide: only where the expected stroke is visible (Trace, Hint), never in Blank/Recall.
+  const guide = useMemo(
+    () => (level === "trace" || level === "hint" ? entry.strokes.map((s) => s.points as [number, number][]) : undefined),
+    [entry, level],
+  );
 
   const onStrokeEnd = (next: InputStroke[]) => {
     if (control || !settings.live || level === "recall" || !size) return;
@@ -219,9 +229,14 @@ export function WritingExercise(p: Props) {
             disabled={!!result}
             onSize={setSize}
             smoothing={settings.smoothing}
+            guide={guide}
           >
             {!result && level === "trace" && <KanjiGlyph entry={entry} color="var(--ai)" opacity={0.2} numbers bare />}
-            {!result && level === "hint" && <KanjiGlyph entry={entry} upTo={1} color="var(--ai)" opacity={0.25} numbers bare />}
+            {!result && level === "hint" && strokes.length < entry.strokes.length && (
+              <g data-testid="hint-stroke">
+                <KanjiGlyph entry={entry} only={strokes.length} color="var(--ai)" opacity={0.3} numbers bare />
+              </g>
+            )}
             {result && <KanjiGlyph entry={entry} color="var(--ink-muted)" opacity={0.18} bare />}
             {demo !== null && !result && (
               <g data-testid="stroke-order-demo">
@@ -249,6 +264,7 @@ export function WritingExercise(p: Props) {
               {flash.reason === "direction" && `Stroke ${flash.refStroke + 1}: other direction`}
               {flash.reason === "shape" && `Stroke ${flash.refStroke + 1} doesn't look right — undo and retry?`}
               {flash.reason === "extra" && `${char} has only ${entry.strokes.length} strokes`}
+              {flash.reason === "order" && `Stroke order: that was stroke ${flash.wrote! + 1}. Write stroke ${flash.refStroke + 1} first — undo and retry.`}
             </p>
           )}
         </div>

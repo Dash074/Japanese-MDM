@@ -26,7 +26,7 @@ Fude helps you learn to **write** the 103 JLPT N5 kanji. You write each kanji wi
 | **復習 Review** | Daily session: kanji that are due, plus a few new ones. |
 | **漢字帳 Kanji** | All 103 kanji. Colour = progress (plain = new, blue = learning, green = mastered). Tap one for details. |
 | **成績 Progress** | Charts: mastery, mistakes by type, upcoming reviews, kanji you mix up. |
-| **⚙ Settings** (gear icon) | Account, new kanji per day, live check, pen test, pen smoothing, export your data. |
+| **⚙ Settings** (gear icon) | Account, new kanji per day, live check, pen test, pen assist, export your data. |
 
 ---
 
@@ -42,21 +42,29 @@ Fude gives you less help as you improve:
 | Level | What you see |
 |---|---|
 | なぞる **Trace** | A faint model to write over, with stroke numbers |
-| ヒント **Hint** | Only the first stroke |
+| ヒント **Hint** | Only the next stroke, one at a time: each stroke you write reveals the next |
 | 白紙 **Blank** | An empty square; the kanji is shown in the prompt |
 | 想起 **Recall** | Only a word with the kanji missing, e.g. **□手 みぎて "right hand"** — write it from memory |
 
-Two or three clean attempts move you up a level. Repeated big mistakes move you down. You can pick a level yourself on the Practice screen.
+Two or three clean attempts move you up a level. Repeated big mistakes move you down. You can pick a level yourself on the Practice screen; switching level keeps what you have already written.
 
 ### Practice: stroke order and five writes
 - When a kanji appears in **Practice**, its stroke order plays in the writing square. Start writing at any time to stop it, or press **▶ Stroke order** to watch it again. (It isn't shown at Recall level, because it would give the answer away.)
 - Practice asks you to write each kanji **5 times**. After **Check**, press **Write it again** (or Enter) for the next round. Press **Skip → next kanji** at any point to move on.
 
 ### Live check
-With **Live check** on, Fude warns you right after a wrong stroke (wrong direction, wrong shape, or too many strokes), so you can undo it immediately.
+With **Live check** on, Fude warns you right after a wrong stroke (wrong direction, wrong shape, too many strokes, or **out of order**, e.g. stroke 3 before stroke 2), so you can undo it immediately.
 
-### Pen smoothing
-**Settings → Pen smoothing** steadies shaky lines on screen: **Off**, **Low**, **Medium** (default) or **High**. Try it on the pad below the setting. Smoothing only changes how the ink looks. Fude always grades exactly what you wrote.
+### Stroke order counts
+Writing strokes in the wrong order is always a **major** mistake, even if only two neighbouring strokes are swapped. It stops the guide level from going up, and in Review the grade is Hard at most.
+
+### Pen assist
+**Settings → Pen assist** has four levels: **None**, **Low**, **Medium** (default) or **High**.
+- **Steadier lines:** it smooths shaky lines on screen.
+- **Magnetic guide (Trace and Hint only):** ink you write close to the guide stroke is pulled onto it. If you lift the pen near the end of the stroke, the ink is finished along the guide. Higher levels pull harder and from farther away.
+- **No pull in Blank or Recall:** there is no guide there, and pulling the ink would give the answer away.
+
+Try it on the pad below the setting. Pen assist only changes how the ink looks. Fude always grades exactly what you wrote.
 
 ---
 

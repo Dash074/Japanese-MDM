@@ -2,8 +2,10 @@ import type { KanjiEntry } from "../core/types";
 
 type Props = {
   entry: KanjiEntry;
-  /** Draw only the first n strokes (hint mode). */
+  /** Draw only the first n strokes. */
   upTo?: number;
+  /** Draw only stroke n (0-based): the progressive hint. */
+  only?: number;
   color?: string;
   opacity?: number;
   numbers?: boolean;
@@ -17,14 +19,15 @@ type Props = {
 };
 
 /** Reference kanji from KanjiVG paths (viewBox 109×109). */
-export function KanjiGlyph({ entry, upTo, color = "var(--ink)", opacity = 1, numbers, animate, highlight = {}, bare, className }: Props) {
-  const strokes = entry.strokes.slice(0, upTo ?? entry.strokes.length);
+export function KanjiGlyph({ entry, upTo, only, color = "var(--ink)", opacity = 1, numbers, animate, highlight = {}, bare, className }: Props) {
+  const all = entry.strokes.map((s, i) => ({ ...s, i }));
+  const strokes = only !== undefined ? all.slice(only, only + 1) : all.slice(0, upTo ?? all.length);
   const g = (
     <g opacity={opacity} fill="none" strokeLinecap="round" strokeLinejoin="round">
-      {strokes.map((s, i) => (
+      {strokes.map(({ d, i }) => (
         <path
           key={`${entry.char}-${i}-${animate ?? 0}`}
-          d={s.d}
+          d={d}
           stroke={highlight[i] ?? color}
           strokeWidth={highlight[i] ? 4.5 : 3.2}
           pathLength={1}
@@ -38,8 +41,8 @@ export function KanjiGlyph({ entry, upTo, color = "var(--ink)", opacity = 1, num
         />
       ))}
       {numbers &&
-        strokes.map((s, i) => {
-          const [x, y] = s.points[0];
+        strokes.map(({ points, i }) => {
+          const [x, y] = points[0];
           return (
             <text key={`n${i}`} x={x * 109 - 3} y={y * 109 - 2} fontSize="6.5" fill="var(--shu)" stroke="none"
               fontFamily="Zen Kaku Gothic New, sans-serif" fontWeight={700} textAnchor="end">

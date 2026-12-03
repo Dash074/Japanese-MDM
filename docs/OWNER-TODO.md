@@ -16,7 +16,7 @@ These steps need your accounts, devices or decisions. Details are in [deployment
 - [ ] Vercel's Hobby tier is non-commercial only. Use Pro if Fude becomes commercial.
 
 ## Testing only you can do
-- [ ] Real pens: iPad + Apple Pencil, Windows + Wacom/XP-Pen/Huion, an Android stylus. Use *Settings → Pen test*, and try writing with your palm resting on the screen. Try each *Pen smoothing* level and pick the best default (now Medium).
+- [ ] Real pens: iPad + Apple Pencil, Windows + Wacom/XP-Pen/Huion, an Android stylus. Use *Settings → Pen test*, and try writing with your palm resting on the screen. Try each *Pen assist* level in Trace (magnetic pull and stroke finishing) and pick the best default (now Medium).
 - [ ] Click a real sign-in email on a phone and check that *Settings → Sync now* shows "Synced".
 - [ ] Real handwriting data: 30+ attempts each → *Settings → Export JSON* → `npx tsx scripts/import-fixtures.ts <file> --writer <name>` → label → `npm run evaluate`.
 

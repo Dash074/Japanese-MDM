@@ -13,7 +13,7 @@ export const ERROR_LABEL: Record<ErrorType, string> = {
 
 export const LEVEL_LABEL: Record<GuideLevel, { jp: string; en: string; help: string }> = {
   trace: { jp: "なぞる", en: "Trace", help: "Write over the faint model." },
-  hint: { jp: "ヒント", en: "Hint", help: "Only the first stroke is shown." },
+  hint: { jp: "ヒント", en: "Hint", help: "Only the next stroke is shown, one at a time." },
   blank: { jp: "白紙", en: "Blank", help: "Copy the kanji shown in the prompt." },
   recall: { jp: "想起", en: "Recall", help: "Write it from its meaning and reading." },
 };

@@ -161,35 +161,42 @@ function PenTest() {
   );
 }
 
-const SMOOTHING_LABEL: Record<Smoothing, string> = { off: "Off", low: "Low", medium: "Medium", high: "High" };
+/** Three horizontal guide strokes for the try-it pad (0–1 cell coords, matching the drawn lines). */
+const line = (y: number): [number, number][] => Array.from({ length: 16 }, (_, k) => [(15 + (79 * k) / 15) / 109, y / 109]);
+const PAD_GUIDE = [line(30), line(60), line(90)];
 
-/** Pen stabilization level, with a scratch pad to try it. */
+const SMOOTHING_LABEL: Record<Smoothing, string> = { off: "None", low: "Low", medium: "Medium", high: "High" };
+
+/** Pen assist level (smoothing + magnetic guide), with a scratch pad to try it on a trace. */
 function PenSmoothing({ settings, setSettings }: { settings: SettingsT; setSettings: (s: Partial<SettingsT>) => void }) {
   const [strokes, setStrokes] = useState<InputStroke[]>([]);
   return (
     <Card className="space-y-3">
       <label className="flex items-center justify-between gap-4">
         <span>
-          <span className="block font-bold">筆の補正 · Pen smoothing</span>
+          <span className="block font-bold">筆の補正 · Pen assist</span>
           <span className="text-sm text-ink-muted">
-            Steadies shaky lines on screen. Grading always uses exactly what you wrote, so it never changes a result.
+            Steadies shaky lines and, in Trace and Hint, pulls your ink onto the guide stroke and finishes it along the
+            guide. Higher = stronger pull. Grading always uses exactly what you wrote, so it never changes a result.
           </span>
         </span>
         <select
           value={settings.smoothing}
           onChange={(e) => setSettings({ smoothing: e.target.value as Smoothing })}
           className="rounded-sm border border-grid bg-bg px-2 py-1"
-          aria-label="Pen smoothing"
+          aria-label="Pen assist"
         >
           {SMOOTHING_LEVELS.map((l) => <option key={l} value={l}>{SMOOTHING_LABEL[l]}</option>)}
         </select>
       </label>
       <div className="flex items-end gap-3">
         <div className="w-40">
-          <InkCanvas strokes={strokes} onChange={setStrokes} smoothing={settings.smoothing} />
+          <InkCanvas strokes={strokes} onChange={setStrokes} smoothing={settings.smoothing} guide={PAD_GUIDE}>
+            <path d="M15 30H94M15 60H94M15 90H94" stroke="var(--ai)" strokeOpacity={0.2} strokeWidth={3.2} strokeLinecap="round" fill="none" />
+          </InkCanvas>
         </div>
         <div className="space-y-2">
-          <p className="text-xs text-ink-muted">Try it here.</p>
+          <p className="text-xs text-ink-muted">Try it here: trace the three lines, top to bottom.</p>
           <Button onClick={() => setStrokes([])} disabled={!strokes.length}>✕ Clear</Button>
         </div>
       </div>

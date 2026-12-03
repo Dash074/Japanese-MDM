@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Device, InputPoint, InputStroke } from "../core/types";
-import { drawCurvePiece, drawTail, smoothStroke, smoother, usesCurves, type Smoothing } from "./smoothing";
+import { drawCurvePiece, drawTail, penAssist, smoothStroke, usesCurves, type Smoothing } from "./smoothing";
 
 type Props = {
   strokes: InputStroke[];
@@ -10,8 +10,10 @@ type Props = {
   /** Layers drawn under the ink (grid, trace guide). Rendered in a 109×109 viewBox. */
   children?: ReactNode;
   onSize?: (px: number) => void;
-  /** Pen stabilization for the ink on screen; strokes passed to onChange stay raw. */
+  /** Pen assist for the ink on screen; strokes passed to onChange stay raw. */
   smoothing?: Smoothing;
+  /** Reference strokes (0–1 cell coords) the ink is magnetically pulled onto, stroke n onto guide[n]. Only pass where the guide is visible. */
+  guide?: [number, number][][];
 };
 
 /** Touches within this long after any pen activity (contact or hover) are treated as a resting palm. */
@@ -36,7 +38,7 @@ export function rescaleStrokes(strokes: InputStroke[], from: number, to: number)
  * second finger can't splice points into (or cut short) the stroke being written. A pen
  * takes precedence over a touch stroke that is still in progress.
  */
-export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, onSize, smoothing = "off" }: Props) {
+export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, onSize, smoothing = "off", guide }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState(0);
@@ -44,6 +46,8 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
   /** On-screen (smoothed) version of `current`, and the filter producing it. */
   const live = useRef<InputStroke>([]);
   const filter = useRef<(p: InputPoint) => InputPoint>((p) => p);
+  const guideRef = useRef(guide);
+  guideRef.current = guide;
   /** Smoothed versions of committed strokes (keyed by the raw stroke). */
   const smoothed = useRef(new WeakMap<InputStroke, InputStroke>());
   /** pointerId of the pointer drawing `current`. */
@@ -73,7 +77,7 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
   const curves = usesCurves(smoothing);
   useEffect(() => {
     smoothed.current = new WeakMap();
-  }, [smoothing]);
+  }, [smoothing, guide, size]);
 
   /** Draw a whole stroke (already smoothed) the way it was drawn live. */
   const drawStroke = useCallback((ctx: CanvasRenderingContext2D, s: InputStroke) => {
@@ -103,11 +107,11 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     ctx.fillStyle = ink.current;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    for (const s of strokesRef.current) {
+    strokesRef.current.forEach((s, i) => {
       let v = smoothed.current.get(s);
-      if (!v) smoothed.current.set(s, (v = smoothStroke(s, smoothing)));
+      if (!v) smoothed.current.set(s, (v = smoothStroke(s, smoothing, guideRef.current?.[i], size)));
       drawStroke(ctx, v);
-    }
+    });
     if (current.current) drawStroke(ctx, live.current);
   }, [size, smoothing, drawStroke]);
 
@@ -143,7 +147,7 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     redraw();
   }, [size, redraw]);
 
-  useEffect(redraw, [strokes, redraw]);
+  useEffect(redraw, [strokes, guide, redraw]);
 
   // Re-ink when the theme changes (explicit toggle or OS light/dark switch).
   useEffect(() => {
@@ -198,7 +202,7 @@ export function InkCanvas({ strokes, onChange, onStrokeEnd, disabled, children, 
     active.current = e.pointerId;
     device.current = deviceOf(type);
     current.current = [toPoint(e.nativeEvent, e.currentTarget.getBoundingClientRect())];
-    filter.current = smoother(smoothing);
+    filter.current = penAssist(smoothing, guideRef.current?.[strokesRef.current.length], sizeRef.current).push;
     live.current = [filter.current(current.current[0])];
     redraw();
   };

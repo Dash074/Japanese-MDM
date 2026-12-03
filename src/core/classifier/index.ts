@@ -74,9 +74,10 @@ export function orderErrors(m: MatchResult): StrokeError[] {
   const written = m.mapping.map((j, i) => ({ i, j })).filter((x) => x.j >= 0);
   const keep = lisIndices(written.map((x) => x.j));
   const displaced = written.filter((_, k) => !keep.has(k));
-  const severity = displaced.length > 1 || displaced.some((d) => Math.abs(d.i - d.j) > 1) ? "major" : "minor";
+  // Stroke order is taught, not tolerated: any displaced stroke is a major error (no guide-level
+  // promotion, review graded Hard at best), even a swap of two neighbouring strokes.
   return displaced.map(({ i, j }) => ({
-    type: "order" as const, severity, refStroke: j, userStroke: i,
+    type: "order" as const, severity: "major" as const, refStroke: j, userStroke: i,
     message: `You wrote stroke ${n(j)} ${ordinal(n(i))}; it should be written ${ordinal(n(j))}.`,
   }));
 }

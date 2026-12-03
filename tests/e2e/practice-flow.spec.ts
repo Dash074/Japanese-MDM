@@ -94,13 +94,14 @@ test("review is unchanged: no demo, no repeats", async ({ page }) => {
   await expect(page.getByRole("button", { name: /Write it again/ })).toHaveCount(0);
 });
 
-test("pen smoothing: setting persists and grading is unaffected", async ({ page }) => {
+test("pen assist: setting persists and grading is unaffected", async ({ page }) => {
+  test.slow();
   await page.goto("/settings");
-  const select = page.getByLabel("Pen smoothing");
+  const select = page.getByLabel("Pen assist");
   await expect(select).toHaveValue("medium");
   await select.selectOption("high");
   await page.reload();
-  await expect(page.getByLabel("Pen smoothing")).toHaveValue("high");
+  await expect(page.getByLabel("Pen assist")).toHaveValue("high");
   // The try-it pad draws.
   const pad = page.getByLabel("Writing area");
   await pad.scrollIntoViewIfNeeded();
@@ -120,6 +121,90 @@ test("pen smoothing: setting persists and grading is unaffected", async ({ page 
   await page.getByRole("button", { name: /Write it again/ }).click();
   const s = strokesOf("右");
   await draw(page, [s[1], s[0], ...s.slice(2)]);
+  await page.getByRole("button", { name: /Check/ }).click();
+  await expect(page.getByText("書き順 Stroke order").first()).toBeVisible();
+});
+
+async function setAssist(page: import("@playwright/test").Page, level: "off" | "low" | "medium" | "high") {
+  await page.goto("/settings");
+  await page.getByLabel("Pen assist").selectOption(level);
+}
+
+/** Ink alpha on the writing canvas at a point in 0–1 cell coords. */
+async function inkAt(page: import("@playwright/test").Page, x: number, y: number) {
+  return page.getByLabel("Writing area").evaluate((c: HTMLCanvasElement, [x, y]) => {
+    const dpr = c.width / c.clientWidth;
+    return c.getContext("2d")!.getImageData(Math.round(x * c.width), Math.round(y * c.width), 1, 1).data[3] * (dpr > 0 ? 1 : 0);
+  }, [x, y]);
+}
+
+for (const [level, onGuide] of [["high", true], ["off", false]] as const) {
+  test(`pen assist ${level}: ink drawn just below the trace ${onGuide ? "snaps onto it" : "stays where it was drawn"}`, async ({ page }) => {
+    await setAssist(page, level);
+    await page.goto("/practice/一");
+    const ref = strokesOf("一")[0];
+    const OFF = 0.03;
+    await draw(page, [ref.map(([x, y]) => [x, y + OFF] as [number, number])]);
+    const [mx, my] = ref[Math.floor(ref.length / 2)];
+    const atGuide = await inkAt(page, mx, my);
+    const atPen = await inkAt(page, mx, my + OFF);
+    if (onGuide) {
+      expect(atGuide).toBeGreaterThan(0);
+      expect(atPen).toBe(0);
+    } else {
+      expect(atGuide).toBe(0);
+      expect(atPen).toBeGreaterThan(0);
+    }
+  });
+}
+
+test("pen assist never changes the grade: same writing, same score at None and High", async ({ page }) => {
+  test.slow();
+  const shaky = strokesOf("右").map((s) => s.map(([x, y], k) => [x + 0.015, y + (k % 2 ? 0.012 : -0.004)] as [number, number]));
+  const scores: string[] = [];
+  for (const level of ["off", "high"] as const) {
+    await setAssist(page, level);
+    await page.goto("/practice/右");
+    await draw(page, shaky);
+    await page.getByRole("button", { name: /Check/ }).click();
+    scores.push(await page.getByText(/Shape match \d+%/).innerText());
+  }
+  expect(scores[1].match(/Shape match \d+%/)![0]).toBe(scores[0].match(/Shape match \d+%/)![0]);
+});
+
+test("hint shows the next stroke after each stroke written", async ({ page }) => {
+  await page.goto("/practice/三");
+  await page.getByRole("button", { name: /Hint/ }).click();
+  const hint = page.getByTestId("hint-stroke");
+  await expect(hint.locator("text")).toHaveText("1");
+  const s = strokesOf("三");
+  await draw(page, [s[0]]);
+  await expect(hint.locator("text")).toHaveText("2");
+  await draw(page, [s[1]]);
+  await expect(hint.locator("text")).toHaveText("3");
+  await draw(page, [s[2]]);
+  await expect(hint).toHaveCount(0);
+});
+
+test("changing the guide level keeps what has been written", async ({ page }) => {
+  await page.goto("/practice/三");
+  await draw(page, [strokesOf("三")[0]]);
+  for (const l of [/Blank/, /Recall/, /Hint/, /Trace/]) {
+    await page.getByRole("button", { name: l }).click();
+    await expect(page.getByRole("button", { name: /Undo/ })).toBeEnabled();
+  }
+  await draw(page, strokesOf("三").slice(1));
+  await page.getByRole("button", { name: /Check/ }).click();
+  await expect(page.getByText("Beautiful — no mistakes.")).toBeVisible();
+});
+
+test("live check stops a stroke written out of order (1 → 3 → 2)", async ({ page }) => {
+  await page.goto("/practice/三");
+  const s = strokesOf("三");
+  await draw(page, [s[0], s[2]]);
+  await expect(page.getByRole("status")).toContainText("Stroke order: that was stroke 3. Write stroke 2 first");
+  // Finishing in the wrong order anyway is a major stroke-order error on Check.
+  await draw(page, [s[1]]);
   await page.getByRole("button", { name: /Check/ }).click();
   await expect(page.getByText("書き順 Stroke order").first()).toBeVisible();
 });
