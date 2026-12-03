@@ -1,7 +1,10 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-/** Reads .env (no dotenv dependency). */
-export const env: Record<string, string> = Object.fromEntries(
+/**
+ * Reads .env (no dotenv dependency). A missing file yields {} so that merely importing this
+ * module (e.g. the skipped live E2E spec in CI) doesn't crash; `sql()` reports what is missing.
+ */
+export const env: Record<string, string> = !existsSync(".env") ? {} : Object.fromEntries(
   readFileSync(".env", "utf8")
     .split(/\r?\n/)
     .filter((l) => /^\w+=/.test(l))
