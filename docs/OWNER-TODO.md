@@ -16,7 +16,7 @@ These steps need your accounts, devices or decisions. Details are in [deployment
 - [ ] Vercel's Hobby tier is non-commercial only. Use Pro if Fude becomes commercial.
 
 ## Testing only you can do
-- [ ] Real pens: iPad + Apple Pencil, Windows + Wacom/XP-Pen/Huion, an Android stylus. Use *Settings → Pen test*, and try writing with your palm resting on the screen.
+- [ ] Real pens: iPad + Apple Pencil, Windows + Wacom/XP-Pen/Huion, an Android stylus. Use *Settings → Pen test*, and try writing with your palm resting on the screen. Try each *Pen smoothing* level and pick the best default (now Medium).
 - [ ] Click a real sign-in email on a phone and check that *Settings → Sync now* shows "Synced".
 - [ ] Real handwriting data: 30+ attempts each → *Settings → Export JSON* → `npx tsx scripts/import-fixtures.ts <file> --writer <name>` → label → `npm run evaluate`.
 
@@ -24,6 +24,5 @@ These steps need your accounts, devices or decisions. Details are in [deployment
 1. **Lenient grading:** add a "stroke shape" error so that, e.g., a V drawn for 一 isn't marked correct?
 2. **Reset:** should "Reset all progress" also delete the cloud data, or be labelled "this device only"? (Today the next sync brings cloud data back.)
 3. **Shared devices:** on sign-out, clear local data automatically, or keep it? (Today it's kept; a different account signing in is now blocked from syncing until the person chooses.)
-4. **Pen stabilization** (proposal in the audit): approve layers 1–3 and an Off/Low/Medium/High setting?
-5. **Major upgrades** to clear the remaining advisories: react-router 7, vite 8, vitest 5, fast-xml-parser 5. None of them is exploitable in the app as built today.
-6. **Presentation:** slides 9–13 describe CNN/XGBoost/SM-2/LLM features the code doesn't have. The app uses rule-based matching and FSRS.
+4. **Major upgrades** to clear the remaining advisories: react-router 7, vite 8, vitest 5, fast-xml-parser 5. None of them is exploitable in the app as built today.
+5. **Presentation:** slides 9–13 describe CNN/XGBoost/SM-2/LLM features the code doesn't have. The app uses rule-based matching and FSRS.

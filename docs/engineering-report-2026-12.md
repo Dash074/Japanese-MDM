@@ -107,6 +107,7 @@ Both are in migration `20261204000000_sync_integrity.sql`, which is **applied to
 4. Pen stabilization:
    - Layers 1–3: pressure smoothing, a speed-adaptive 1€ filter, and smooth curve rendering.
    - An Off/Low/Medium/High setting.
+   - *Update: layers 1–3 and the setting were approved and implemented on 2026-12-04 (branch `feat/practice-pen`). The optional extras were not.*
    - Optional extras: predicted-position rendering and a "lazy brush".
    - Aim assist is not recommended for graded writing.
 5. Major dependency upgrades: react-router 7, vite 8, vitest 5, fast-xml-parser 5.

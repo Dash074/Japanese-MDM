@@ -26,7 +26,7 @@ Fude helps you learn to **write** the 103 JLPT N5 kanji. You write each kanji wi
 | **復習 Review** | Daily session: kanji that are due, plus a few new ones. |
 | **漢字帳 Kanji** | All 103 kanji. Colour = progress (plain = new, blue = learning, green = mastered). Tap one for details. |
 | **成績 Progress** | Charts: mastery, mistakes by type, upcoming reviews, kanji you mix up. |
-| **⚙ Settings** (gear icon) | Account, new kanji per day, live check, pen test, export your data. |
+| **⚙ Settings** (gear icon) | Account, new kanji per day, live check, pen test, pen smoothing, export your data. |
 
 ---
 
@@ -48,8 +48,15 @@ Fude gives you less help as you improve:
 
 Two or three clean attempts move you up a level. Repeated big mistakes move you down. You can pick a level yourself on the Practice screen.
 
+### Practice: stroke order and five writes
+- When a kanji appears in **Practice**, its stroke order plays in the writing square. Start writing at any time to stop it, or press **▶ Stroke order** to watch it again. (It isn't shown at Recall level, because it would give the answer away.)
+- Practice asks you to write each kanji **5 times**. After **Check**, press **Write it again** (or Enter) for the next round. Press **Skip → next kanji** at any point to move on.
+
 ### Live check
 With **Live check** on, Fude warns you right after a wrong stroke (wrong direction, wrong shape, or too many strokes), so you can undo it immediately.
+
+### Pen smoothing
+**Settings → Pen smoothing** steadies shaky lines on screen: **Off**, **Low**, **Medium** (default) or **High**. Try it on the pad below the setting. Smoothing only changes how the ink looks. Fude always grades exactly what you wrote.
 
 ---
 

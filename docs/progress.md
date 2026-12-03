@@ -5,6 +5,8 @@ Legend: ✅ done · 🔄 in progress · ⏳ not started · ⚠️ blocked / need
 
 _Last updated: 2026-12-04_
 
+> **2026-12-04 — practice & pen** (branch `feat/practice-pen`, approved): pen smoothing layers 1–3 with an Off/Low/Medium/High setting (render-only, grading uses raw samples); stroke-order demo in Practice; 5 writes per kanji with Skip. Tests now: 217 unit · 46 E2E.
+>
 > **2026-12-04 — engineering audit & hardening** (branch `fix/engineering-audit`): palm/multi-pointer stroke corruption, sync integrity (account ownership, incremental pulls, late grades, server-side latest-review-wins), crash containment, Settings gear, service-worker precache, dependency patches. Tests now: 210 unit · 37 E2E · live RLS 25/25 · live sync 14/14. Report: [engineering-report-2026-12.md](engineering-report-2026-12.md). Owner actions: [OWNER-TODO.md](OWNER-TODO.md).
 
 ## Summary
