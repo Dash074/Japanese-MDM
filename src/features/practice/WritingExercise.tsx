@@ -4,7 +4,7 @@ import { analyze } from "../../core/analyze";
 import { checkLastStroke, type LiveVerdict } from "../../core/live";
 import type { Grade } from "../../core/scheduler";
 import type { Analysis, Device, InputStroke, KanjiData } from "../../core/types";
-import { GUIDE_LEVELS, useProgress, type GuideLevel, type Mode } from "../../lib/progress";
+import { GUIDE_LEVELS, progressOf, useProgress, type GuideLevel, type Mode } from "../../lib/progress";
 import { saveStrokes } from "../../lib/strokeStore";
 import { InkCanvas } from "../../ui/InkCanvas";
 import { KanjiGlyph } from "../../ui/KanjiGlyph";
@@ -50,8 +50,8 @@ export function WritingExercise(p: Props) {
   const [device, setDevice] = useState<Device>("mouse");
   const [size, setSize] = useState(0);
   const [result, setResult] = useState<Analysis | null>(null);
-  /** Guide level this attempt was written at (the stored level may change once it is recorded). */
-  const [attemptLevel, setAttemptLevel] = useState<GuideLevel | null>(null);
+  /** The stored guide level before → after recording this attempt (promotion / demotion notice). */
+  const [levelChange, setLevelChange] = useState<{ from: GuideLevel; to: GuideLevel } | null>(null);
   const [flash, setFlash] = useState<LiveVerdict | null>(null);
   const [replaying, setReplaying] = useState(false);
 
@@ -60,7 +60,7 @@ export function WritingExercise(p: Props) {
     setResult(null);
     setFlash(null);
     setReplaying(false);
-    setAttemptLevel(null);
+    setLevelChange(null);
   }, []);
 
   // Reset when the kanji or the chosen level changes, but not when recording this attempt
@@ -79,8 +79,10 @@ export function WritingExercise(p: Props) {
     if (!strokes.length || result) return;
     const a = analyze(data, { target: char, strokes, device, size });
     setResult(a);
-    setAttemptLevel(level);
+    const from = progressOf(useProgress.getState().kanji, char).level;
     const id = record(a, { mode, level, device, strokes: strokes.length, auto: rate?.(a) });
+    const to = progressOf(useProgress.getState().kanji, char).level;
+    setLevelChange(from !== to ? { from, to } : null);
     void saveStrokes(id, { size, device, strokes });
   }, [strokes, result, data, char, device, size, record, mode, level, rate]);
 
@@ -90,19 +92,25 @@ export function WritingExercise(p: Props) {
     setFlash(null);
   }, [result]);
 
+  const { allowRetry } = p;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      const el = e.target as HTMLElement | null;
+      // Leave keys alone in form fields, and let Enter activate a focused button / link.
+      if (el?.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (e.key === "Enter") {
+        if (el?.closest?.("button, a[href], [role='button']")) return;
         e.preventDefault();
         if (!result) check();
         else if (canContinue !== false) onContinue(result);
-      } else if (e.key === "Escape") reset();
-      else if ((e.ctrlKey || e.metaKey) && e.key === "z") undo();
+      } else if (e.key === "Escape") {
+        // After Check, clearing is a retry: only where retries are allowed (not in Review).
+        if (!result || allowRetry) reset();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "z") undo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, reset, undo, result, onContinue, canContinue]);
+  }, [check, reset, undo, result, onContinue, canContinue, allowRetry]);
 
   const onStrokeEnd = (next: InputStroke[]) => {
     if (control || !settings.live || level === "recall" || !size) return;
@@ -227,9 +235,9 @@ export function WritingExercise(p: Props) {
         <div className="mt-4 flex flex-wrap items-center gap-1.5 text-xs">
           {p.toolbar}
           {!control && (
-            <label className="ml-auto flex items-center gap-1.5 text-ink-muted">
+            <label className="ml-auto flex min-h-8 cursor-pointer items-center gap-1.5 px-1 text-ink-muted">
               <input type="checkbox" checked={settings.live} onChange={(e) => setSettings({ live: e.target.checked })}
-                className="accent-[var(--shu)]" />
+                className="h-4 w-4 accent-[var(--shu)]" />
               Live check
             </label>
           )}
@@ -282,12 +290,12 @@ export function WritingExercise(p: Props) {
                   ))}
                 </ul>
               )}
-              {attemptLevel && attemptLevel !== level && (
+              {levelChange && (
                 <p className="mt-4 text-sm" role="status">
-                  {GUIDE_LEVELS.indexOf(level) > GUIDE_LEVELS.indexOf(attemptLevel) ? (
-                    <span className="text-matcha">▲ Guide level up → {LEVEL_LABEL[level].jp} {LEVEL_LABEL[level].en}. Less help next time.</span>
+                  {GUIDE_LEVELS.indexOf(levelChange.to) > GUIDE_LEVELS.indexOf(levelChange.from) ? (
+                    <span className="text-matcha">▲ Guide level up → {LEVEL_LABEL[levelChange.to].jp} {LEVEL_LABEL[levelChange.to].en}. Less help next time.</span>
                   ) : (
-                    <span className="text-ink-muted">▼ Guide level → {LEVEL_LABEL[level].jp} {LEVEL_LABEL[level].en}. More help next time.</span>
+                    <span className="text-ink-muted">▼ Guide level → {LEVEL_LABEL[levelChange.to].jp} {LEVEL_LABEL[levelChange.to].en}. More help next time.</span>
                   )}
                 </p>
               )}

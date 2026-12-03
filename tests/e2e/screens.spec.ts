@@ -29,6 +29,7 @@ for (const theme of ["light", "dark"] as const)
   });
 
 test("result screen with errors", async ({ page }, info) => {
+  test.slow(); // draws two kanji; timed out at 30 s under full parallel load
   await page.goto("/practice/右");
   const s = strokesOf("右");
   await draw(page, [s[1], s[0], ...s.slice(2)]);

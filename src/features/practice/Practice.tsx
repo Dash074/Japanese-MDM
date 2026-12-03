@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import type { KanjiData } from "../../core/types";
 import { GUIDE_LEVELS, pickNext, progressOf, useProgress, type GuideLevel } from "../../lib/progress";
 import { LEVEL_LABEL } from "./labels";
@@ -10,11 +10,16 @@ export function Practice({ data }: { data: KanjiData }) {
   const params = useParams();
   const navigate = useNavigate();
   const progress = useProgress((s) => s.kanji);
-  const char = params.char && data.kanji[params.char]?.taught ? params.char : pickNext(data, progress);
+  const valid = !!params.char && !!data.kanji[params.char]?.taught;
+  const char = valid ? params.char! : pickNext(data, progress);
   const [levelOverride, setLevelOverride] = useState<GuideLevel | null>(null);
   const level = levelOverride ?? progressOf(progress, char).level;
 
   useEffect(() => setLevelOverride(null), [char]);
+
+  // Pin the pick in the URL: recomputing it on every progress change would switch kanji
+  // (and wipe the result) as soon as the attempt is recorded.
+  if (!valid) return <Navigate replace to={`/practice/${char}`} />;
 
   return (
     <WritingExercise
