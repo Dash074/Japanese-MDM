@@ -14,6 +14,7 @@ const LIVE_TOLERANCE = 0.14;
  */
 export function checkLastStroke(entry: KanjiEntry, strokes: InputStroke[], size: number): LiveVerdict {
   const j = strokes.length - 1;
+  if (j < 0 || !strokes[j].length) return { ok: true, refStroke: Math.max(0, j) };
   if (j >= entry.strokes.length) return { ok: false, refStroke: j, reason: "extra" };
   const u = resample(strokes[j].map((p) => [p.x / size, p.y / size]), CONFIG.resampleN);
   const r = entry.strokes[j].points;

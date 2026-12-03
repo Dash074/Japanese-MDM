@@ -2,8 +2,12 @@
  * Hungarian algorithm (Kuhn–Munkres, O(n³)) for a square cost matrix.
  * Returns assignment[row] = column minimizing total cost.
  */
-export function hungarian(cost: number[][]): number[] {
-  const n = cost.length;
+export function hungarian(input: number[][]): number[] {
+  const n = input.length;
+  // Non-finite costs (NaN/±Infinity) would stop the augmenting search from ever terminating:
+  // treat them as "very expensive" instead.
+  const big = 1e9;
+  const cost = input.map((row) => row.map((c) => (Number.isFinite(c) ? c : big)));
   const INF = Number.POSITIVE_INFINITY;
   const u = new Array(n + 1).fill(0);
   const v = new Array(n + 1).fill(0);

@@ -166,7 +166,7 @@ export function detectEnding(s: InputStroke): Ending {
   if (Math.min(turn, 2 * Math.PI - turn) > Math.PI / 3) return "hane";
 
   const pressures = s.map((q) => q.p ?? 0.5);
-  const peak = Math.max(...pressures);
+  const peak = pressures.reduce((m, q) => (q > m ? q : m), -Infinity); // no spread: long strokes overflow the stack
   const endP = pressures.slice(tailStart).reduce((x, y) => x + y, 0) / (s.length - tailStart);
   if (tailSpeed > 0.8 * median && endP < 0.7 * peak) return "harai";
   if (tailSpeed < 0.6 * median) return "tome";

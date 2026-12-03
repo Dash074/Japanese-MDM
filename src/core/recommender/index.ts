@@ -16,6 +16,35 @@ export type Recommendation =
   | { kind: "proportion"; kanji: string; lookalike?: string }
   | { kind: "clear-reviews"; due: number };
 
+/**
+ * Validate an untrusted value (e.g. a drill link's `?r=` JSON) as a Recommendation.
+ * Returns null unless it has a known kind and every field that kind needs.
+ */
+export function parseRecommendation(v: unknown): Recommendation | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const str = (x: unknown) => typeof x === "string" && x.length > 0 && x.length <= 8;
+  const num = (x: unknown) => typeof x === "number" && Number.isFinite(x);
+  const strs = (x: unknown) => Array.isArray(x) && x.length > 0 && x.length <= 20 && x.every(str);
+  switch (r.kind) {
+    case "confusion":
+      return str(r.target) && str(r.wrote) && num(r.count)
+        ? { kind: "confusion", target: r.target as string, wrote: r.wrote as string, count: r.count as number } : null;
+    case "order":
+      return str(r.kanji) && num(r.rate) ? { kind: "order", kanji: r.kanji as string, rate: r.rate as number } : null;
+    case "direction":
+    case "ending":
+      return strs(r.kanji) ? { kind: r.kind, kanji: r.kanji as string[] } : null;
+    case "proportion":
+      return str(r.kanji) && (r.lookalike === undefined || str(r.lookalike))
+        ? { kind: "proportion", kanji: r.kanji as string, ...(r.lookalike ? { lookalike: r.lookalike as string } : {}) } : null;
+    case "clear-reviews":
+      return num(r.due) ? { kind: "clear-reviews", due: r.due as number } : null;
+    default:
+      return null;
+  }
+}
+
 const WINDOW_MS = 14 * 24 * 3600 * 1000;
 const MAX = 3;
 

@@ -61,7 +61,8 @@ type Rec = { "#text": string; "@_r_type"?: string; "@_m_lang"?: string };
 const arr = <T>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
 
 function loadDictionary(chars: Set<string>): Map<string, DicChar> {
-  const parser = new XMLParser({ ignoreAttributes: false, processEntities: false, alwaysCreateTextNode: true });
+  // parseTagValue: false keeps every text node a string (otherwise the meaning "true" of 本 becomes a boolean).
+  const parser = new XMLParser({ ignoreAttributes: false, processEntities: false, alwaysCreateTextNode: true, parseTagValue: false });
   const doc = parser.parse(readFileSync("data/raw/kanjidic2.xml", "utf8"));
   const out = new Map<string, DicChar>();
   for (const c of doc.kanjidic2.character as { literal: { "#text": string } }[]) {
