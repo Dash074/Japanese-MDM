@@ -34,7 +34,14 @@ type Props = {
   canContinue?: boolean;
   /** Extra controls below the canvas (e.g. level chips). */
   toolbar?: ReactNode;
+  /** Stroke-order demo: plays when a kanji appears (not in Recall, where it would give the answer) and on request. */
+  demo?: boolean;
+  /** Ask for this many writes of the same kanji before moving on (Skip is always offered). */
+  repeat?: number;
 };
+
+/** Seconds per stroke in the stroke-order demo. */
+const DEMO_STROKE_S = 0.6;
 
 /** Shared writing surface + analysis + feedback for Practice, Review and Drill. */
 export function WritingExercise(p: Props) {
@@ -54,6 +61,12 @@ export function WritingExercise(p: Props) {
   const [levelChange, setLevelChange] = useState<{ from: GuideLevel; to: GuideLevel } | null>(null);
   const [flash, setFlash] = useState<LiveVerdict | null>(null);
   const [replaying, setReplaying] = useState(false);
+  /** Stroke-order demo in the writing cell: a counter (restarts the animation) or null when off. */
+  const [demo, setDemo] = useState<number | null>(null);
+  /** Writes of this kanji checked so far (for `repeat`). */
+  const [round, setRound] = useState(0);
+  /** The latest checked attempt (what Skip passes on once the canvas has been cleared). */
+  const lastResult = useRef<Analysis | null>(null);
 
   const reset = useCallback(() => {
     setStrokes([]);
@@ -70,15 +83,31 @@ export function WritingExercise(p: Props) {
   const prevChar = useRef(char);
   useEffect(() => {
     if (prevChar.current === char && resultRef.current) return;
+    if (prevChar.current !== char) setRound(0);
     prevChar.current = char;
     reset();
   }, [char, level, reset]);
+
+  // Play the stroke order once when a kanji appears (not in Recall); stop when it has finished.
+  const showDemo = !!p.demo && level !== "recall";
+  useEffect(() => {
+    setDemo(showDemo ? Date.now() : null);
+  }, [char, showDemo]);
+  const demoMs = (entry.strokes.length + 1) * DEMO_STROKE_S * 1000;
+  useEffect(() => {
+    if (demo === null) return;
+    const t = setTimeout(() => setDemo(null), demoMs);
+    return () => clearTimeout(t);
+  }, [demo, demoMs]);
 
   const { rate, mode, onContinue, canContinue } = p;
   const check = useCallback(() => {
     if (!strokes.length || result) return;
     const a = analyze(data, { target: char, strokes, device, size });
     setResult(a);
+    lastResult.current = a;
+    setDemo(null);
+    setRound((r) => r + 1);
     const from = progressOf(useProgress.getState().kanji, char).level;
     const id = record(a, { mode, level, device, strokes: strokes.length, auto: rate?.(a) });
     const to = progressOf(useProgress.getState().kanji, char).level;
@@ -93,6 +122,8 @@ export function WritingExercise(p: Props) {
   }, [result]);
 
   const { allowRetry } = p;
+  /** More writes of this kanji are still asked for: the primary action is "write again". */
+  const more = !!p.repeat && round < p.repeat;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -102,6 +133,7 @@ export function WritingExercise(p: Props) {
         if (el?.closest?.("button, a[href], [role='button']")) return;
         e.preventDefault();
         if (!result) check();
+        else if (more) reset();
         else if (canContinue !== false) onContinue(result);
       } else if (e.key === "Escape") {
         // After Check, clearing is a retry: only where retries are allowed (not in Review).
@@ -110,7 +142,7 @@ export function WritingExercise(p: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [check, reset, undo, result, onContinue, canContinue, allowRetry]);
+  }, [check, reset, undo, result, onContinue, canContinue, allowRetry, more]);
 
   const onStrokeEnd = (next: InputStroke[]) => {
     if (control || !settings.live || level === "recall" || !size) return;
@@ -143,7 +175,8 @@ export function WritingExercise(p: Props) {
         {/* Prompt */}
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-ink-muted">{p.eyebrow} · {LEVEL_LABEL[level].en}</p>
+            <p className="text-xs uppercase tracking-[0.2em] text-ink-muted">{p.eyebrow} · {LEVEL_LABEL[level].en}
+              {p.repeat ? ` · ${Math.min(round + (result ? 0 : 1), p.repeat)} / ${p.repeat}` : ""}</p>
             {level === "recall" && !result ? (
               cue ? (
                 <p className="flex flex-wrap items-baseline gap-x-3">
@@ -175,7 +208,7 @@ export function WritingExercise(p: Props) {
         </div>
 
         {/* Writing surface */}
-        <div className="relative">
+        <div className="relative" onPointerDownCapture={() => setDemo(null)}>
           <InkCanvas
             strokes={strokes}
             onChange={(s, d) => {
@@ -185,10 +218,16 @@ export function WritingExercise(p: Props) {
             onStrokeEnd={onStrokeEnd}
             disabled={!!result}
             onSize={setSize}
+            smoothing={settings.smoothing}
           >
             {!result && level === "trace" && <KanjiGlyph entry={entry} color="var(--ai)" opacity={0.2} numbers bare />}
             {!result && level === "hint" && <KanjiGlyph entry={entry} upTo={1} color="var(--ai)" opacity={0.25} numbers bare />}
             {result && <KanjiGlyph entry={entry} color="var(--ink-muted)" opacity={0.18} bare />}
+            {demo !== null && !result && (
+              <g data-testid="stroke-order-demo">
+                <KanjiGlyph key={demo} entry={entry} color="var(--ink)" opacity={0.75} animate={DEMO_STROKE_S} numbers bare />
+              </g>
+            )}
           </InkCanvas>
           {result && size > 0 && !replaying && (
             <svg viewBox={`0 0 ${size} ${size}`} className="pointer-events-none absolute inset-0 h-full w-full">
@@ -220,15 +259,36 @@ export function WritingExercise(p: Props) {
             <>
               <Button onClick={undo} disabled={!strokes.length} title="Ctrl+Z">↶ Undo</Button>
               <Button onClick={reset} disabled={!strokes.length} title="Esc">✕ Clear</Button>
+              {showDemo && (
+                <Button onClick={() => setDemo(demo === null ? Date.now() : null)} aria-pressed={demo !== null}>
+                  {demo === null ? "▶ Stroke order" : "■ Stop"}
+                </Button>
+              )}
+              {more && round > 0 && (
+                <Button variant="quiet" onClick={() => lastResult.current && onContinue(lastResult.current)}>
+                  Skip →
+                </Button>
+              )}
               <Button variant="primary" className="ml-auto" onClick={check} disabled={!strokes.length} title="Enter">✓ Check</Button>
             </>
           ) : (
             <>
               <Button onClick={() => setReplaying(true)} disabled={replaying}>▶ Replay mine</Button>
-              {p.allowRetry && <Button onClick={reset}>↺ Again</Button>}
-              <Button variant="primary" className="ml-auto" onClick={() => onContinue(result)} title="Enter" disabled={p.canContinue === false}>
-                {p.continueLabel ?? "Next →"}
-              </Button>
+              {more ? (
+                <>
+                  <Button variant="quiet" onClick={() => onContinue(result)} disabled={p.canContinue === false}>Skip → next kanji</Button>
+                  <Button variant="primary" className="ml-auto" onClick={reset} title="Enter">
+                    ↺ Write it again · {round + 1} / {p.repeat}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  {p.allowRetry && <Button onClick={reset}>↺ Again</Button>}
+                  <Button variant="primary" className="ml-auto" onClick={() => onContinue(result)} title="Enter" disabled={p.canContinue === false}>
+                    {p.continueLabel ?? "Next →"}
+                  </Button>
+                </>
+              )}
             </>
           )}
         </div>

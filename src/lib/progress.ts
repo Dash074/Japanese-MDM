@@ -3,6 +3,7 @@ import { persist, createJSONStorage, type StateStorage } from "zustand/middlewar
 import type { LogEntry } from "../core/recommender";
 import { newCard, review, type Baseline, type Grade, type StoredCard } from "../core/scheduler";
 import type { Analysis, ErrorType } from "../core/types";
+import type { Smoothing } from "../ui/smoothing";
 
 export type GuideLevel = "trace" | "hint" | "blank" | "recall";
 export const GUIDE_LEVELS: GuideLevel[] = ["trace", "hint", "blank", "recall"];
@@ -44,7 +45,8 @@ export type AttemptLog = LogEntry & {
  * "full" = error-aware feedback (treatment); "control" = correct/incorrect only + manual grading.
  */
 export type StudyGroup = "full" | "control";
-export type Settings = { dailyNew: number; live: boolean; study: StudyGroup };
+/** smoothing: pen stabilization of the ink on screen (render-only; grading uses raw samples). */
+export type Settings = { dailyNew: number; live: boolean; study: StudyGroup; smoothing: Smoothing };
 
 type State = {
   kanji: Record<string, KanjiProgress>;
@@ -131,7 +133,7 @@ const INITIAL = {
   cards: {},
   log: [],
   newToday: { day: "", chars: [] },
-  settings: { dailyNew: 5, live: true, study: "full" } as Settings,
+  settings: { dailyNew: 5, live: true, study: "full", smoothing: "medium" } as Settings,
   dirtyCards: [] as string[],
   owner: undefined as string | undefined,
   pulledAt: undefined as { attempts?: string; cards?: string } | undefined,
